@@ -107,16 +107,16 @@ const views = {
       tile(soon.length, t("upcoming events", "فعاليات قادمة"), "volunteering"),
       tile(badges.length, t("badges earned", "أوسمة"), "heritage"));
 
-    return el("div", { class: "y-home-wrap" }, hero, tiles, div("y-home", portfolioCard(items, badges), stack(
+    return el("div", { class: "y-home-wrap" }, hero, tiles, div("y-home y-home-solo", stack(
       todo.length ? el("section", { class: "panel y-next-up", "aria-label": t("Your next steps", "خطواتك التالية") }, el("ul", { class: "y-todo" }, todo.slice(0, 3).map(([text, key]) => el("li", {}, el("a", { href: "#" + key }, user(text), el("span", { class: "y-arrow", "aria-hidden": "true" }, "→")))))) : null,
-      list(t("Upcoming events", "الفعاليات القادمة"), "volunteering", t("See all", "عرض الكل"), soon.map((e) => div("y-item y-row", el("img", { class: "y-evthumb", src: evPic(e), alt: "", loading: "lazy" }), dateBox(e.starts_at),
-        div("y-grow", el("h3", {}, user(pick(e, "title"))), p("muted", label(e.area), " · ", label(e.type), " · ", t(`${num(e.duration_minutes / 60)} hours`, `${num(e.duration_minutes / 60)} ساعات`))),
-        e.my_signup_status ? status(e.my_signup_status) : button(t("Apply", "تقديم"), () => eventDialog(e, again)))),
-        t("No events right now. Check back soon.", "لا توجد فعاليات الآن. عد قريباً.")),
       list(t("Paid gigs", "مهام مدفوعة"), "gigs", t("See all", "عرض الكل"), matches.map((g) => div("y-item y-row", g.business.logo_url ? logo(g.business.logo_url, bizName(g.business)) : el("img", { class: "y-avatar", src: gigPic(g), alt: "" }),
         div("y-grow", el("h3", {}, user(pick(g, "title"))), p("muted", user(bizName(g.business)), " · ", aed(g.fee_aed))),
         g.my_application_status ? status(g.my_application_status) : button(t("Apply", "تقديم"), () => applyDialog(g, again)))),
-        t("No new gigs right now. Check back soon.", "لا توجد مهام جديدة الآن. عد قريباً.")))));
+        t("No new gigs right now. Check back soon.", "لا توجد مهام جديدة الآن. عد قريباً.")),
+      list(t("Upcoming events", "الفعاليات القادمة"), "volunteering", t("See all", "عرض الكل"), soon.map((e) => div("y-item y-row", el("img", { class: "y-evthumb", src: evPic(e), alt: "", loading: "lazy" }), dateBox(e.starts_at),
+        div("y-grow", el("h3", {}, user(pick(e, "title"))), p("muted", label(e.area), " · ", label(e.type), " · ", t(`${num(e.duration_minutes / 60)} hours`, `${num(e.duration_minutes / 60)} ساعات`))),
+        e.my_signup_status ? status(e.my_signup_status) : button(t("Apply", "تقديم"), () => eventDialog(e, again)))),
+        t("No events right now. Check back soon.", "لا توجد فعاليات الآن. عد قريباً.")))));
   },
 
   // ---------------------------------------------------------------- gig board, invitations, applications

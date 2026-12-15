@@ -1915,3 +1915,136 @@ th, .portal th, .biz th, .portal.youth th { font-weight: 700 !important; color: 
 .np-tips { margin: .4rem 0 0; padding: 0 0 0 1.1rem; font-size: .76rem; line-height: 1.6; color: var(--cream-2); }
 @media (max-width: 900px) { .np { grid-template-columns: 1fr; } .np-preview { position: static; } }
 @media (max-width: 560px) { .np-row { grid-template-columns: 1fr; } }
+
+/* ===================== v82: the dashboard's colours everywhere ===================== */
+:root { --dz-bg: #16131a; --dz-card: #211d26; --dz-line: rgba(255,255,255,.07); --dz-ink: #f6f1ea; --dz-ink-2: rgba(246,241,234,.62);
+        --dz-ink-3: rgba(246,241,234,.42); --dz-sun: #f5c26b; --dz-coral: #ff8a5c;
+        --dz-warm: linear-gradient(135deg, #ff8a5c 0%, #f8b26a 40%, #f6d68f 75%, #efe6b7 100%); }
+
+/* organiser: the dashboard is the start page and needs no heading */
+body.org[data-section="dash"] .page-head { display: none; }
+
+/* ---------- tables: dark cards with chips ---------- */
+.portal table { background: var(--dz-card); border: 1px solid var(--dz-line); border-radius: 18px; overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
+.portal .panel > table, .portal .y-scroll table, .portal .chart-table table { box-shadow: 0 24px 40px -34px rgba(20,17,14,.7); }
+.portal table th, .portal.biz table th, .portal.youth table th { background: var(--dz-bg); color: var(--dz-ink-3) !important; font-weight: 600 !important;
+  font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid var(--dz-line); padding: .85rem .9rem; }
+.portal table td, .portal.biz table td, .portal.youth table td { color: var(--dz-ink); border-bottom: 1px solid var(--dz-line); padding: .85rem .9rem; }
+.portal table tbody tr:last-child td { border-bottom: 0; }
+.portal table tbody tr:hover, .portal.biz table tbody tr:hover, .portal.youth table tbody tr:hover { background: rgba(255,255,255,.045); }
+.portal.biz table tbody tr:hover td { color: var(--dz-ink); }
+.portal table td a { color: var(--dz-sun); }
+.portal table td small, .portal.youth .y-scroll td small { color: var(--dz-ink-3); }
+.portal table td .muted { color: var(--dz-ink-2); }
+.portal table button.ghost, .portal table button.secondary, .portal.biz table button.ghost, .portal.biz table button.secondary {
+  background: transparent !important; color: var(--dz-ink) !important; border: 1px solid rgba(255,255,255,.22) !important; }
+.portal table button.ghost:hover, .portal table button.secondary:hover { border-color: var(--dz-ink) !important; }
+.portal table button.danger, .portal.biz table button.danger { background: transparent !important; color: #ff8a7a !important; border: 1px solid rgba(255,138,122,.4) !important; }
+.portal table input[type=checkbox] { accent-color: var(--dz-sun); }
+.t-chip { display: inline-block; padding: .22rem .6rem; border-radius: 999px; font-size: .66rem; font-weight: 600; text-transform: capitalize; white-space: nowrap;
+  background: rgba(255,255,255,.08); color: var(--dz-ink-2); }
+.t-chip.good { background: #a5e07c; color: #183108; }
+.t-chip.wait { background: var(--dz-sun); color: #3d2604; }
+.t-chip.bad { background: #ff6b5e; color: #3a0705; }
+
+/* ---------- figures: dashboard cards everywhere ---------- */
+.portal .stat-row, .portal.youth .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 1rem;
+  border: 0; background: none; margin-bottom: 2rem; }
+.portal .stat-row .stat-tile, .portal.youth .stat-row a.stat-tile, .portal.biz .stat-row button.stat-tile {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: .8rem; min-height: 132px;
+  padding: 1.2rem 1.3rem; border: 1px solid var(--dz-line); border-radius: 22px; background: var(--dz-card); color: var(--dz-ink);
+  text-align: start; text-decoration: none; font-family: "Inter", system-ui, sans-serif; box-shadow: 0 24px 40px -34px rgba(20,17,14,.7);
+  transition: transform .2s ease, border-color .2s ease; }
+.portal .stat-row .stat-tile:hover, .portal.youth .stat-row a.stat-tile:hover, .portal.biz .stat-row button.stat-tile:hover {
+  background: var(--dz-card); color: var(--dz-ink); transform: translateY(-2px); border-color: rgba(255,255,255,.18); }
+.portal .stat-row .stat-tile span, .portal.youth .stat-row a.stat-tile span { order: -1; padding-right: 2.2rem; font-size: .84rem; font-weight: 500;
+  letter-spacing: 0; text-transform: none; color: var(--dz-ink-2); }
+.portal .stat-row .stat-tile b, .portal.youth .stat-row a.stat-tile b { font: 600 2.4rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--dz-ink); }
+.portal .stat-row .stat-tile small { font-size: .72rem; color: var(--dz-ink-3); }
+.portal .stat-row .stat-tile i, .portal.youth .stat-row a.stat-tile i { position: absolute; top: 1rem; right: 1rem; display: grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #15120f; font-style: normal; font-size: .85rem; transition: transform .2s ease; }
+.portal .stat-row .stat-tile:hover i { transform: rotate(45deg); color: #15120f; }
+.portal .stat-row .stat-tile.accent, .portal.youth .stat-row a.stat-tile.accent, .portal.biz .stat-row button.stat-tile.accent { background: var(--dz-warm); border-color: transparent; color: #1c130c; }
+.portal .stat-row .stat-tile.accent b, .portal.youth .stat-row a.stat-tile.accent b { color: #1c130c; }
+.portal .stat-row .stat-tile.accent span, .portal.youth .stat-row a.stat-tile.accent span { color: rgba(28,19,12,.72); }
+.portal .stat-row .stat-tile.accent:hover { background: var(--dz-warm); color: #1c130c; }
+
+/* charts as dark cards */
+.portal .chart { background: var(--dz-card); border: 1px solid var(--dz-line); border-radius: 24px; color: var(--dz-ink); padding: 1.4rem 1.5rem 1.1rem;
+  box-shadow: 0 24px 40px -34px rgba(20,17,14,.7); }
+.portal .chart .tag { color: var(--dz-sun); }
+.portal .chart .chart-title { font: 600 1.15rem "Inter", system-ui, sans-serif; text-transform: none; letter-spacing: -.01em; color: var(--dz-ink); }
+.portal .chart .chart-svg .grid { stroke: rgba(255,255,255,.08); }
+.portal .chart .chart-svg .base { stroke: rgba(255,255,255,.22); }
+.portal .chart .chart-svg .axis { fill: var(--dz-ink-3); }
+.portal .chart .chart-svg .cbar { fill: rgba(246,241,234,.24); opacity: 1; }
+.portal .chart .chart-svg .cbar.best { fill: var(--dz-sun); }
+.portal .chart .chart-svg .hit:hover { fill: rgba(255,255,255,.05); }
+.portal .chart .chart-empty { color: var(--dz-ink-3); }
+.portal .chart button.ghost, .portal.biz .chart button.ghost { background: transparent; color: var(--dz-ink); border-color: rgba(255,255,255,.22); }
+.portal .chart button.ghost.on, .portal.biz .chart button.ghost.on { background: var(--dz-ink); color: #15120f; border-color: var(--dz-ink); }
+.portal .chart button.ghost:hover, .portal.biz .chart button.ghost:hover { border-color: var(--dz-ink); color: var(--dz-ink); background: rgba(255,255,255,.06); }
+.portal .chart .chart-table table { box-shadow: none; }
+.portal .chart-tiles { gap: .8rem; border: 0; }
+.portal .chart-tiles span, .portal .chart-tiles span + span { padding: .9rem 1rem; border: 1px solid var(--dz-line); border-radius: 16px; background: var(--dz-card);
+  font-size: .72rem; letter-spacing: 0; text-transform: none; color: var(--dz-ink-2); }
+.portal .chart .chart-tiles span { background: rgba(255,255,255,.04); }
+.portal .chart-tiles b { font: 600 1.8rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--dz-ink); }
+.portal .chart-tiles b.red { color: var(--dz-sun); }
+.portal .chart-tiles span:first-child { background: var(--dz-warm); border-color: transparent; color: rgba(28,19,12,.72); }
+.portal .chart-tiles span:first-child b, .portal .chart-tiles span:first-child b.red { color: #1c130c; }
+.portal .chart .hbars li, .portal .chart .legend li { color: var(--dz-ink-2); }
+.portal .chart .hbars b, .portal .chart .legend b { color: var(--dz-ink); }
+.portal .chart .hb-track { background: rgba(255,255,255,.08); }
+.portal .chart .donut circle:first-child { stroke: rgba(255,255,255,.08); }
+.portal .chart .donut-n { fill: var(--dz-ink); }
+.portal .chart .donut-l { fill: var(--dz-ink-3); }
+.portal .chart .muted { color: var(--dz-ink-2); }
+
+/* ---------- farmer: banner labels without numbers ---------- */
+.biz .wv button.wv-stop { gap: 0; padding: .45rem .9rem; background: rgba(255,253,248,.8); border-left: 3px solid currentColor; border-radius: 0 999px 999px 0; }
+.wv-stop.c0 { color: #a86d16 !important; } .wv-stop.c1 { color: #7d6a55 !important; } .wv-stop.c2 { color: #4a3b33 !important; }
+.wv-stop.c3 { color: #2d6c70 !important; } .wv-stop.c4 { color: var(--red) !important; } .wv-stop.c5 { color: #a86d16 !important; }
+
+/* ---------- farmer: products pinned while the page scrolls ---------- */
+.sc-pin { position: relative; }
+.sc-sticky { position: sticky; top: calc(var(--topbar-h, 71px) + .6rem); }
+.sc-track { overflow-x: hidden; scroll-snap-type: none; cursor: default; }
+.sc-track .pcard { scroll-snap-align: none; transition: border-color .3s ease, box-shadow .3s ease; }
+.sc-hint { margin-left: .6rem; font-size: .7rem; color: var(--cream-3); text-transform: none; letter-spacing: 0; }
+
+/* ---------- farmer events: small calendar left, the event right ---------- */
+.ev2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 2rem; align-items: start; }
+.ev2-left { display: grid; gap: 1.2rem; min-width: 0; }
+.ev2-right { position: sticky; top: calc(var(--topbar-h, 71px) + 1rem); min-width: 0; }
+.cal-sm .cal-title { margin-bottom: .6rem; }
+.cal-sm .cal-title h3 { font-size: 1.6rem; }
+.cal-sm .cal-grid { gap: 4px; }
+.cal-sm .cal-wd { font-size: .56rem; padding: 0 .2rem .2rem; letter-spacing: .08em; }
+.biz .cal-sm .cal-cell { aspect-ratio: 1 / 1; padding: .3rem; border-radius: 10px; }
+.cal-sm .cal-cell .n { font-size: .9rem; }
+.cal-sm .cal-ev { display: none; }
+.cal-sm .cal-cell.today::after { content: ""; top: .35rem; right: .35rem; width: 5px; height: 5px; border-radius: 50%; background: var(--red); }
+.cal-sm .cal-cell .more { top: .3rem; right: .35rem; font-size: .55rem; color: #fff; }
+.cal-sm .cal-cell.has::before { border-radius: 9px; }
+.ev2 .agenda { border-left: 0; padding-left: 0; max-height: 340px; border-top: 1px solid var(--hair); padding-top: .8rem; }
+.ev2 .ev-detail { margin-top: 0; }
+.ev2 .ev-card { grid-template-columns: 1fr; border-radius: 22px; overflow: hidden; }
+.ev2 .ev-img { min-height: 220px; }
+.ev2 .ev-img::after { background: linear-gradient(180deg, transparent 55%, #fffdf8); }
+.ev2 .ev-body { padding: 1.3rem 1.5rem 1.6rem; }
+.ev-desc { margin: .2rem 0 0; font-size: .9rem; line-height: 1.6; color: var(--cream-2); }
+.ev-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .1rem 1.2rem; margin: .4rem 0; }
+.ev-more div { padding: .5rem 0; border-bottom: 1px dashed var(--hair); }
+.ev-more dt { font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; color: var(--cream-3); }
+.ev-more dd { margin: .15rem 0 0; font-size: .86rem; text-transform: capitalize; }
+.ev-empty { padding: 2.4rem 2rem; border: 1.5px dashed var(--hair); border-radius: 22px; background: #fffdf8; }
+.ev-empty h3 { margin: .3rem 0 .4rem; font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 2rem; }
+.ev2-right > div:last-child:not(:empty) { margin-top: 1.4rem; }
+@media (max-width: 980px) { .ev2 { grid-template-columns: 1fr; } .ev2-right { position: static; } }
+.portal .stat-row .stat-tile span::first-letter { text-transform: uppercase; }
+.portal .panel:has(.sc), .portal.biz .panel:has(.sc) { overflow: visible; }
+.biz .cal-sm .cal-cell:disabled, .biz .cal-sm .cal-cell:disabled:hover { background: transparent; color: var(--cream-3); opacity: 1; cursor: default; }
+.ev2 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+@media (max-width: 980px) { .ev2 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); } .ev2-right { position: sticky; } }
+@media (max-width: 760px) { .ev2 { grid-template-columns: 1fr; } .ev2-right { position: static; } }

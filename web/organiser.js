@@ -421,7 +421,8 @@ const views = {
       return [cb];
     });
     return el("div", {}, el("h2", {}, "Student payments record"), filter,
-      el("p", {}, `Totals: owed ${page.totals_aed.owed} · paid ${page.totals_aed.paid} · void ${page.totals_aed.void} AED`), t,
+      statRow([{ value: aed(page.totals_aed.owed), label: "Still owed (AED)", accent: true }, { value: aed(page.totals_aed.paid), label: "Paid (AED)" },
+               { value: aed(page.totals_aed.void), label: "Voided (AED)" }, { value: page.items.length, label: "Payments listed" }]), t,
       form([["funding_source", "Funding source", "select", ["committee", "business", "other"]], ["note", "Note"]], "Mark selected as paid",
         async (d) => {
           await Liwa.post(`${O}/earnings/mark-paid`, { ids: [...selected], ...d }); flash("Marked paid"); go("payments");

@@ -549,3 +549,7 @@ body.youth[data-section="home"] #page-head { display: none; }
   .pz { grid-template-columns: 1fr; grid-template-areas: "stage" "piece" "copy"; }
   .portal.youth button.pz-piece { justify-self: center; }
 }
+
+/* v82: the puzzle sits straight on the page, no box */
+.pz { background: none; border: 0; padding: .4rem 0 0; }
+.y-home-solo { grid-template-columns: minmax(0, 1fr); }

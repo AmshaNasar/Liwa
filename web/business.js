@@ -52,20 +52,22 @@ function carousel(items, label) {
     track);
 }
 
-// A carousel of cards that moves as you scroll sideways (trackpad, shift + wheel, or the wheel over it), drag, or use
-// the arrows. Cards grow towards the middle and lean away at the edges, so the row feels like it turns as it moves.
+// A row of cards pinned in place while the page scrolls past it: scrolling down moves the cards sideways, from the
+// first to the last, then the page carries on. Cards grow towards the middle and lean away at the edges.
 function scrollCarousel(cards, label) {
-  const track = el("div", { class: "sc-track", tabindex: "0", "aria-label": "Products, scroll sideways" }, cards);
+  const track = el("div", { class: "sc-track", "aria-label": "Products" }, cards);
   const count = el("span", { class: "car-count" }, `01 / ${pad(cards.length)}`);
   const bar = el("i", {});
-  const step = (dir) => () => track.scrollBy({ left: dir * (cards[0]?.getBoundingClientRect().width || 300), behavior: "smooth" });
-  let raf = 0;
+  const sticky = el("div", { class: "sc-sticky" });
+  const pin = el("div", { class: "sc-pin" }, sticky);
+  const dist = () => Math.max(0, track.scrollWidth - track.clientWidth);
+  // the arrows move the page, which moves the row (one card per press)
+  const step = (dir) => () => window.scrollBy({ top: dir * ((cards[0]?.getBoundingClientRect().width || 300) + 22), behavior: "smooth" });
   const paint = () => {
-    raf = 0;
     const box = track.getBoundingClientRect(), mid = box.left + box.width / 2;
     let nearest = 0, best = Infinity;
     cards.forEach((c, i) => {
-      const r = c.getBoundingClientRect(), off = (r.left + r.width / 2 - mid) / (box.width / 2); // -1 … 1 across the track
+      const r = c.getBoundingClientRect(), off = (r.left + r.width / 2 - mid) / (box.width / 2); // -1 … 1 across the row
       const d = Math.min(1.4, Math.abs(off));
       c.style.setProperty("--sc-scale", (1 - d * 0.1).toFixed(3));
       c.style.setProperty("--sc-tilt", `${(-off * 9).toFixed(2)}deg`);
@@ -73,40 +75,31 @@ function scrollCarousel(cards, label) {
       if (Math.abs(off) < best) { best = Math.abs(off); nearest = i; }
     });
     count.textContent = `${pad(nearest + 1)} / ${pad(cards.length)}`;
-    const max = track.scrollWidth - track.clientWidth;
-    bar.style.width = `${max > 0 ? Math.max(8, (track.scrollLeft / max) * 100) : 100}%`;
+    bar.style.width = `${dist() > 0 ? Math.max(8, (track.scrollLeft / dist()) * 100) : 100}%`;
   };
-  const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-  track.addEventListener("scroll", queue, { passive: true });
-  addEventListener("resize", queue);
-  // the mouse wheel over the row moves it sideways, until it reaches an end (then the page scrolls on)
-  track.addEventListener("wheel", (e) => {
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const max = track.scrollWidth - track.clientWidth;
-    if ((e.deltaY > 0 && track.scrollLeft >= max - 1) || (e.deltaY < 0 && track.scrollLeft <= 0)) return;
-    e.preventDefault(); track.scrollLeft += e.deltaY;
-  }, { passive: false });
-  // drag to scroll (mouse); buttons inside the cards still click
-  let drag = null;
-  track.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
-    drag = { x: e.clientX, left: track.scrollLeft, moved: false }; track.classList.add("dragging");
-  });
-  addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true;
-    track.scrollLeft = drag.left - dx;
-  });
-  addEventListener("pointerup", () => { if (drag) { drag = null; track.classList.remove("dragging"); } });
-  track.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); step(1)(); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1)(); }
-  });
-  requestAnimationFrame(paint);
-  return el("div", { class: "sc" },
-    el("div", { class: "car-bar" }, el("span", { class: "tag" }, label), el("span", { class: "car-nav" },
-      count, el("button", { type: "button", class: "ghost round", onclick: step(-1), "aria-label": "Previous" }, "←"),
-      el("button", { type: "button", class: "ghost round", onclick: step(1), "aria-label": "Next" }, "→"))),
+  const sync = () => {
+    if (!pin.isConnected) { removeEventListener("scroll", queue); removeEventListener("resize", layout); return; }
+    const top = parseFloat(getComputedStyle(sticky).top) || 0;
+    const range = pin.offsetHeight - sticky.offsetHeight;
+    const progress = range > 0 ? Math.min(1, Math.max(0, (top - pin.getBoundingClientRect().top) / range)) : 0;
+    track.scrollLeft = progress * dist();
+    paint();
+  };
+  let raf = 0;
+  const queue = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; sync(); }); };
+  // the pinned stretch is as long as the row is wide, so one pixel down moves the cards one pixel across
+  const layout = () => { pin.style.height = `${sticky.offsetHeight + dist()}px`; queue(); };
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", layout);
+  requestAnimationFrame(() => requestAnimationFrame(layout));
+  for (const img of track.querySelectorAll("img")) img.addEventListener("load", layout, { once: true });
+  sticky.append(
+    el("div", { class: "car-bar" }, el("span", { class: "tag" }, label, el("small", { class: "sc-hint" }, "  scroll down to move through them")),
+      el("span", { class: "car-nav" }, count,
+        el("button", { type: "button", class: "ghost round", onclick: step(-1), "aria-label": "Previous product" }, "←"),
+        el("button", { type: "button", class: "ghost round", onclick: step(1), "aria-label": "Next product" }, "→"))),
     track, el("div", { class: "sc-progress", "aria-hidden": "true" }, bar));
+  return el("div", { class: "sc" }, pin);
 }
 
 // The new-product form: grouped steps with guidance, a photo upload, unit suggestions and a live preview card.
@@ -220,7 +213,7 @@ function heroOf(p, counts = {}) {
   const band = el("div", { class: "wv-band" }, STOPS.map(([, , , src]) => el("div", { class: "wv-panel" }, el("img", { src, alt: "" }))));
   const stops = STOPS.map(([key, title, sub], i) => {
     const b = el("button", { type: "button", class: "ghost wv-stop " + (i % 2 ? "low" : "high") + " c" + i, onclick: () => (key === "profile" && document.querySelector(".who-chip") ? document.querySelector(".who-chip").click() : openPage(key)) },
-      el("b", {}, String(i + 1)), el("span", {}, title, el("small", {}, sub)));
+      el("span", {}, title, el("small", {}, sub)));
     b.style.left = `${((i + 0.5) / STOPS.length) * 100}%`;
     return b;
   });
@@ -521,9 +514,8 @@ const views = {
           button("Delete", async () => { await Liwa.del(`${B}/products/${r.id}`); go("products"); }, "ghost danger"))));
     const inStock = rows.filter((r) => r.is_available).length;
     return el("div", {}, el("h2", {}, "Products"),
-      rows.length ? el("div", { class: "pstats" },
-        el("span", {}, el("b", {}, pad(rows.length)), "products"), el("span", {}, el("b", {}, pad(inStock)), "in stock"),
-        el("span", {}, el("b", {}, pad(rows.length - inStock)), "paused"), el("span", { class: "tag" }, "(scroll sideways, drag or use the arrows)")) : null,
+      rows.length ? statRow([{ value: pad(rows.length), label: "Products", accent: true }, { value: pad(inStock), label: "In stock" },
+        { value: pad(rows.length - inStock), label: "Paused" }]) : null,
       rows.length ? scrollCarousel(rows.map(card), "(your products)") : el("p", { class: "muted" }, "No products yet. Add your first one below."),
       el("h2", {}, "New product"),
       productForm(rows.length));
@@ -723,7 +715,9 @@ const views = {
 
     const showDetail = (e) => {
       chosen = e;
-      if (!e) { detail.replaceChildren(); return; }
+      if (!e) { detail.replaceChildren(el("div", { class: "ev-empty" }, el("p", { class: "tag" }, "(event details)"),
+        el("h3", {}, "Pick an event"), el("p", { class: "muted" }, "Click a day on the calendar or an event in the list to see everything about it here."))); paint(); return; }
+      panel.replaceChildren();
       const d = e.starts_at ? new Date(e.starts_at) : null, end = e.ends_at ? new Date(e.ends_at) : null;
       detail.replaceChildren(el("article", { class: "ev-card" },
         (() => { const im = el("div", { class: "ev-img" }, el("span", { class: "ev-status s-" + e.status }, words(e.status)));
@@ -738,6 +732,15 @@ const views = {
             el("span", {}, el("i", {}, "places"), fmt(e.capacity) || "—"),
             el("span", {}, el("i", {}, "price"), `${fmt(e.base_price_aed) || "0"} AED`),
             el("span", {}, el("i", {}, "volunteers"), fmt(e.volunteer_slots) || "0")),
+          e.description_en ? el("p", { class: "ev-desc" }, e.description_en) : null,
+          el("dl", { class: "ev-more" }, [
+            ["Where", [e.location_text, words(e.area)].filter(Boolean).join(" · ")],
+            ["Interests", (e.interests || []).map(words).join(", ")],
+            ["Ages", e.min_age ? `${e.min_age} and over` : "All ages"],
+            ["Family friendly", e.family_friendly ? "Yes" : "No"],
+            ["Passport stamp", e.gives_stamp ? "Yes, visitors get a stamp" : "No"],
+            ["Accessibility", e.accessibility_notes_en],
+          ].filter(([, v]) => v).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
           e.rejection_note ? el("p", { class: "ev-note" }, "Organiser note: " + e.rejection_note) : null,
           el("div", { class: "row-actions" }, actions(e)))));
       paint();
@@ -774,8 +777,9 @@ const views = {
     }
 
     const out = el("div", {}, el("h2", {}, "Year-round events"),
-      el("div", { class: "cal" }, el("div", { class: "cal-main" }, title, grid), agenda),
-      detail, panel,
+      el("div", { class: "ev2" },
+        el("div", { class: "ev2-left" }, el("div", { class: "cal-main cal-sm" }, title, grid), agenda),
+        el("div", { class: "ev2-right" }, detail, panel)),
       el("h2", {}, "New event (draft)"),
       form([["title_en", "Title"], ["description_en", "Description", "textarea"],
             ["type", "Type", "select", ["tour", "heritage_site", "farm_visit", "harvest", "workshop", "seasonal_event", "other"]],
@@ -787,7 +791,7 @@ const views = {
             ["min_age", "Min age", "number"], ["accessibility_notes_en", "Accessibility"], ["volunteer_slots", "Volunteer slots", "number"],
             ["gives_stamp", "Gives a stamp", "checkbox"]],
         "Create draft", async (d) => { await Liwa.post(`${B}/events`, d); go("events"); }));
-    if (chosen) showDetail(chosen); else paint();
+    showDetail(chosen);
     return out;
   },
 
@@ -866,7 +870,8 @@ const views = {
     const [stats, codes] = await Promise.all([Liwa.get(`${B}/stats${query}`), Liwa.get(`${B}/codes`)]);
     return el("div", {}, el("h2", {}, "Results"),
       form([["from", "From", "date"], ["to", "To", "date"]], "Apply", async (d) => render(await views.results("?" + new URLSearchParams(d).toString()))),
-      el("p", {}, `Followers: ${stats.followers_total} (gained in range: ${stats.followers_gained})`),
+      statRow([{ value: stats.followers_total, label: "Followers", accent: true }, { value: stats.followers_gained, label: "Gained in these dates" },
+               { value: (stats.by_creator_code || []).length, label: "Creator codes selling" }, { value: (stats.events || []).length, label: "Events" }]),
       el("h3", {}, "Stamps per day"), table(stats.stamps_per_day), el("h3", {}, "Orders per day"), table(stats.orders_per_day),
       el("h3", {}, "By creator code"), table(stats.by_creator_code), el("h3", {}, "Events"), table(stats.events),
       el("h3", {}, "Creator codes"), table(codes, ["code", "student_name", "commission_percent", "visits", "confirmed_orders", "revenue_aed", "commission_aed"]));
@@ -876,7 +881,8 @@ const views = {
     const page = await Liwa.get(`${B}/earnings?page_size=100`);
     const selected = new Set();
     return el("div", {}, el("h2", {}, "Payments to creators (record only)"),
-      el("p", {}, `Owed ${page.totals_aed.owed} · Paid ${page.totals_aed.paid} AED`),
+      statRow([{ value: fmt(page.totals_aed.owed), label: "Still owed (AED)", accent: true }, { value: fmt(page.totals_aed.paid), label: "Paid (AED)" },
+               { value: page.items.length, label: "Payments listed" }]),
       table(page.items, ["student_name", "type", "amount_aed", "status", "funding_source", "paid_at"], (r) =>
         r.status === "owed" ? [el("input", { type: "checkbox", onchange: (e) => e.target.checked ? selected.add(r.id) : selected.delete(r.id) })] : []),
       form([["note", "Note"]], "Mark selected as paid by us", async (d) => {
