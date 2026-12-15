@@ -200,7 +200,7 @@ function productForm(existing) {
   return f;
 }
 
-// The home banner: one wavy panorama of six pictures, each a numbered stop that opens that part of the portal.
+// The home banner: one wavy panorama of six pictures.
 function heroOf(p, counts = {}) {
   const STOPS = [
     ["profile", "Your story", "Profile and page", p.cover_url || "/img/ch-farms.jpg"],
@@ -211,12 +211,7 @@ function heroOf(p, counts = {}) {
     ["internships", "Internships", "Train young people", "/img/ch-stories.jpg"],
   ];
   const band = el("div", { class: "wv-band" }, STOPS.map(([, , , src]) => el("div", { class: "wv-panel" }, el("img", { src, alt: "" }))));
-  const stops = STOPS.map(([key, title, sub], i) => {
-    const b = el("button", { type: "button", class: "ghost wv-stop " + (i % 2 ? "low" : "high") + " c" + i, onclick: () => (key === "profile" && document.querySelector(".who-chip") ? document.querySelector(".who-chip").click() : openPage(key)) },
-      el("span", {}, title, el("small", {}, sub)));
-    b.style.left = `${((i + 0.5) / STOPS.length) * 100}%`;
-    return b;
-  });
+
   return el("section", { class: "wv-hero" },
     el("div", { class: "wv-intro" },
       el("div", {}, el("p", { class: "tag" }, `(${words(p.category) || "business"} · ${words(p.area) || "al dhafra"})`),
@@ -224,7 +219,7 @@ function heroOf(p, counts = {}) {
       el("div", { class: "wv-intro-r" },
         el("p", { class: "hero-line" }, (p.story_en || "Rooted in Liwa. Told by young creators.").slice(0, 160)),
         el("a", { class: "pill-link", href: `/b/${p.id}` }, "View public page", el("span", {}, "→")))),
-    el("div", { class: "wv-scroll" }, el("div", { class: "wv" }, band, stops)));
+    el("div", { class: "wv-scroll" }, el("div", { class: "wv" }, band)));
 }
 
 // ---- orders chart: one series (orders per day), bars with a hover tooltip and a table view ----

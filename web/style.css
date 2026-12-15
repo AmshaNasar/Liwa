@@ -1924,82 +1924,70 @@ th, .portal th, .biz th, .portal.youth th { font-weight: 700 !important; color: 
 /* organiser: the dashboard is the start page and needs no heading */
 body.org[data-section="dash"] .page-head { display: none; }
 
-/* ---------- tables: dark cards with chips ---------- */
-.portal table { background: var(--dz-card); border: 1px solid var(--dz-line); border-radius: 18px; overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
-.portal .panel > table, .portal .y-scroll table, .portal .chart-table table { box-shadow: 0 24px 40px -34px rgba(20,17,14,.7); }
-.portal table th, .portal.biz table th, .portal.youth table th { background: var(--dz-bg); color: var(--dz-ink-3) !important; font-weight: 600 !important;
-  font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid var(--dz-line); padding: .85rem .9rem; }
-.portal table td, .portal.biz table td, .portal.youth table td { color: var(--dz-ink); border-bottom: 1px solid var(--dz-line); padding: .85rem .9rem; }
+/* ---------- tables: light beige cards with chips ---------- */
+.portal { --lb-card: #f7f0e4; --lb-head: #efe4d1; --lb-line: rgba(60,40,20,.09); --lb-ink: #1c1712; --lb-ink-2: rgba(28,23,18,.64); --lb-ink-3: rgba(28,23,18,.45);
+          --lb-shadow: 0 1px 2px rgba(60,40,20,.06), 0 18px 38px -22px rgba(60,40,20,.38); }
+.portal table { background: var(--lb-card); border: 1px solid var(--lb-line); border-radius: 18px; overflow: hidden; font-family: "Inter", system-ui, sans-serif; }
+.portal .panel > table, .portal .y-scroll table, .portal .chart-table table, .portal .table-wrap table, .portal table { box-shadow: var(--lb-shadow); }
+.portal table th, .portal.biz table th, .portal.youth table th { background: var(--lb-head); color: var(--lb-ink-2) !important; font-weight: 600 !important;
+  font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid var(--lb-line); padding: .85rem .9rem; }
+.portal table td, .portal.biz table td, .portal.youth table td { color: var(--lb-ink); border-bottom: 1px solid var(--lb-line); padding: .85rem .9rem; }
 .portal table tbody tr:last-child td { border-bottom: 0; }
-.portal table tbody tr:hover, .portal.biz table tbody tr:hover, .portal.youth table tbody tr:hover { background: rgba(255,255,255,.045); }
-.portal.biz table tbody tr:hover td { color: var(--dz-ink); }
-.portal table td a { color: var(--dz-sun); }
-.portal table td small, .portal.youth .y-scroll td small { color: var(--dz-ink-3); }
-.portal table td .muted { color: var(--dz-ink-2); }
-.portal table button.ghost, .portal table button.secondary, .portal.biz table button.ghost, .portal.biz table button.secondary {
-  background: transparent !important; color: var(--dz-ink) !important; border: 1px solid rgba(255,255,255,.22) !important; }
-.portal table button.ghost:hover, .portal table button.secondary:hover { border-color: var(--dz-ink) !important; }
-.portal table button.danger, .portal.biz table button.danger { background: transparent !important; color: #ff8a7a !important; border: 1px solid rgba(255,138,122,.4) !important; }
-.portal table input[type=checkbox] { accent-color: var(--dz-sun); }
+.portal table tbody tr:hover, .portal.biz table tbody tr:hover, .portal.youth table tbody tr:hover { background: rgba(255,253,248,.7); }
+.portal.biz table tbody tr:hover td { color: var(--lb-ink); }
+.portal table td small, .portal.youth .y-scroll td small, .portal table td .muted { color: var(--lb-ink-3); }
+.portal table input[type=checkbox] { accent-color: var(--red); }
 .t-chip { display: inline-block; padding: .22rem .6rem; border-radius: 999px; font-size: .66rem; font-weight: 600; text-transform: capitalize; white-space: nowrap;
-  background: rgba(255,255,255,.08); color: var(--dz-ink-2); }
-.t-chip.good { background: #a5e07c; color: #183108; }
-.t-chip.wait { background: var(--dz-sun); color: #3d2604; }
-.t-chip.bad { background: #ff6b5e; color: #3a0705; }
+  background: rgba(28,23,18,.07); color: var(--lb-ink-2); }
+.t-chip.good { background: #dcefcb; color: #2c5410; }
+.t-chip.wait { background: #f9e2b2; color: #7a4705; }
+.t-chip.bad { background: #fbd5cf; color: #8d1d12; }
 
-/* ---------- figures: dashboard cards everywhere ---------- */
+/* ---------- figures: the dashboard's cards, in light beige ---------- */
 .portal .stat-row, .portal.youth .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 1rem;
   border: 0; background: none; margin-bottom: 2rem; }
 .portal .stat-row .stat-tile, .portal.youth .stat-row a.stat-tile, .portal.biz .stat-row button.stat-tile {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: .8rem; min-height: 132px;
-  padding: 1.2rem 1.3rem; border: 1px solid var(--dz-line); border-radius: 22px; background: var(--dz-card); color: var(--dz-ink);
-  text-align: start; text-decoration: none; font-family: "Inter", system-ui, sans-serif; box-shadow: 0 24px 40px -34px rgba(20,17,14,.7);
-  transition: transform .2s ease, border-color .2s ease; }
+  padding: 1.2rem 1.3rem; border: 1px solid var(--lb-line); border-radius: 22px; background: var(--lb-card); color: var(--lb-ink);
+  text-align: start; text-decoration: none; font-family: "Inter", system-ui, sans-serif; box-shadow: var(--lb-shadow);
+  transition: transform .2s ease, box-shadow .2s ease; }
 .portal .stat-row .stat-tile:hover, .portal.youth .stat-row a.stat-tile:hover, .portal.biz .stat-row button.stat-tile:hover {
-  background: var(--dz-card); color: var(--dz-ink); transform: translateY(-2px); border-color: rgba(255,255,255,.18); }
+  background: var(--lb-card); color: var(--lb-ink); transform: translateY(-2px); box-shadow: 0 1px 2px rgba(60,40,20,.06), 0 24px 44px -22px rgba(60,40,20,.48); }
 .portal .stat-row .stat-tile span, .portal.youth .stat-row a.stat-tile span { order: -1; padding-right: 2.2rem; font-size: .84rem; font-weight: 500;
-  letter-spacing: 0; text-transform: none; color: var(--dz-ink-2); }
-.portal .stat-row .stat-tile b, .portal.youth .stat-row a.stat-tile b { font: 600 2.4rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--dz-ink); }
-.portal .stat-row .stat-tile small { font-size: .72rem; color: var(--dz-ink-3); }
+  letter-spacing: 0; text-transform: none; color: var(--lb-ink-2); }
+.portal .stat-row .stat-tile b, .portal.youth .stat-row a.stat-tile b { font: 600 2.4rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--lb-ink); }
+.portal .stat-row .stat-tile small { font-size: .72rem; color: var(--lb-ink-3); }
 .portal .stat-row .stat-tile i, .portal.youth .stat-row a.stat-tile i { position: absolute; top: 1rem; right: 1rem; display: grid; place-items: center;
-  width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #15120f; font-style: normal; font-size: .85rem; transition: transform .2s ease; }
-.portal .stat-row .stat-tile:hover i { transform: rotate(45deg); color: #15120f; }
+  width: 32px; height: 32px; border-radius: 50%; background: #1c1712; color: #fff; font-style: normal; font-size: .85rem; transition: transform .2s ease; }
+.portal .stat-row .stat-tile:hover i { transform: rotate(45deg); color: #fff; }
 .portal .stat-row .stat-tile.accent, .portal.youth .stat-row a.stat-tile.accent, .portal.biz .stat-row button.stat-tile.accent { background: var(--dz-warm); border-color: transparent; color: #1c130c; }
 .portal .stat-row .stat-tile.accent b, .portal.youth .stat-row a.stat-tile.accent b { color: #1c130c; }
 .portal .stat-row .stat-tile.accent span, .portal.youth .stat-row a.stat-tile.accent span { color: rgba(28,19,12,.72); }
+.portal .stat-row .stat-tile.accent i { background: #fff; color: #1c130c; }
 .portal .stat-row .stat-tile.accent:hover { background: var(--dz-warm); color: #1c130c; }
 
-/* charts as dark cards */
-.portal .chart { background: var(--dz-card); border: 1px solid var(--dz-line); border-radius: 24px; color: var(--dz-ink); padding: 1.4rem 1.5rem 1.1rem;
-  box-shadow: 0 24px 40px -34px rgba(20,17,14,.7); }
-.portal .chart .tag { color: var(--dz-sun); }
-.portal .chart .chart-title { font: 600 1.15rem "Inter", system-ui, sans-serif; text-transform: none; letter-spacing: -.01em; color: var(--dz-ink); }
-.portal .chart .chart-svg .grid { stroke: rgba(255,255,255,.08); }
-.portal .chart .chart-svg .base { stroke: rgba(255,255,255,.22); }
-.portal .chart .chart-svg .axis { fill: var(--dz-ink-3); }
-.portal .chart .chart-svg .cbar { fill: rgba(246,241,234,.24); opacity: 1; }
-.portal .chart .chart-svg .cbar.best { fill: var(--dz-sun); }
-.portal .chart .chart-svg .hit:hover { fill: rgba(255,255,255,.05); }
-.portal .chart .chart-empty { color: var(--dz-ink-3); }
-.portal .chart button.ghost, .portal.biz .chart button.ghost { background: transparent; color: var(--dz-ink); border-color: rgba(255,255,255,.22); }
-.portal .chart button.ghost.on, .portal.biz .chart button.ghost.on { background: var(--dz-ink); color: #15120f; border-color: var(--dz-ink); }
-.portal .chart button.ghost:hover, .portal.biz .chart button.ghost:hover { border-color: var(--dz-ink); color: var(--dz-ink); background: rgba(255,255,255,.06); }
+/* charts as light beige cards */
+.portal .chart { background: var(--lb-card); border: 1px solid var(--lb-line); border-radius: 24px; color: var(--lb-ink); padding: 1.4rem 1.5rem 1.1rem; box-shadow: var(--lb-shadow); }
+.portal .chart .chart-title { font: 600 1.15rem "Inter", system-ui, sans-serif; text-transform: none; letter-spacing: -.01em; color: var(--lb-ink); }
+.portal .chart .chart-svg .grid { stroke: rgba(60,40,20,.12); }
+.portal .chart .chart-svg .cbar { fill: rgba(60,40,20,.2); opacity: 1; }
+.portal .chart .chart-svg .cbar.best { fill: #e39a3b; }
 .portal .chart .chart-table table { box-shadow: none; }
 .portal .chart-tiles { gap: .8rem; border: 0; }
-.portal .chart-tiles span, .portal .chart-tiles span + span { padding: .9rem 1rem; border: 1px solid var(--dz-line); border-radius: 16px; background: var(--dz-card);
-  font-size: .72rem; letter-spacing: 0; text-transform: none; color: var(--dz-ink-2); }
-.portal .chart .chart-tiles span { background: rgba(255,255,255,.04); }
-.portal .chart-tiles b { font: 600 1.8rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--dz-ink); }
-.portal .chart-tiles b.red { color: var(--dz-sun); }
+.portal .chart-tiles span, .portal .chart-tiles span + span { padding: .9rem 1rem; border: 1px solid var(--lb-line); border-radius: 16px; background: rgba(255,253,248,.7);
+  font-size: .72rem; letter-spacing: 0; text-transform: none; color: var(--lb-ink-2); }
+.portal .chart-tiles b { font: 600 1.8rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--lb-ink); }
+.portal .chart-tiles b.red { color: #c26a12; }
 .portal .chart-tiles span:first-child { background: var(--dz-warm); border-color: transparent; color: rgba(28,19,12,.72); }
 .portal .chart-tiles span:first-child b, .portal .chart-tiles span:first-child b.red { color: #1c130c; }
-.portal .chart .hbars li, .portal .chart .legend li { color: var(--dz-ink-2); }
-.portal .chart .hbars b, .portal .chart .legend b { color: var(--dz-ink); }
-.portal .chart .hb-track { background: rgba(255,255,255,.08); }
-.portal .chart .donut circle:first-child { stroke: rgba(255,255,255,.08); }
-.portal .chart .donut-n { fill: var(--dz-ink); }
-.portal .chart .donut-l { fill: var(--dz-ink-3); }
-.portal .chart .muted { color: var(--dz-ink-2); }
+
+/* inside the dark dashboard panel the figures stay dark, like the overview */
+.dz .stat-row .stat-tile { background: var(--dz-card); border-color: var(--dz-line); color: var(--dz-ink); box-shadow: none; }
+.dz .stat-row .stat-tile span { color: var(--dz-ink-2); }
+.dz .stat-row .stat-tile b { color: var(--dz-ink); }
+.dz .stat-row .stat-tile.accent { background: var(--dz-warm); }
+.dz .stat-row .stat-tile.accent b { color: #1c130c; }
+.dz .stat-row .stat-tile.accent span { color: rgba(28,19,12,.72); }
 
 /* ---------- farmer: banner labels without numbers ---------- */
 .biz .wv button.wv-stop { gap: 0; padding: .45rem .9rem; background: rgba(255,253,248,.8); border-left: 3px solid currentColor; border-radius: 0 999px 999px 0; }
@@ -2048,3 +2036,14 @@ body.org[data-section="dash"] .page-head { display: none; }
 .ev2 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
 @media (max-width: 980px) { .ev2 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); } .ev2-right { position: sticky; } }
 @media (max-width: 760px) { .ev2 { grid-template-columns: 1fr; } .ev2-right { position: static; } }
+
+/* ===================== v85 ===================== */
+/* users: the list sits on the page, no white box */
+.portal .panel:has(> .panel-head > h2.bare), .portal.biz .panel:has(> .panel-head > h2.bare) { background: none; border: 0; box-shadow: none; padding: 0; }
+/* dashboard → payments: the overview's dark panel, with light sheets for the filter and the list */
+.dz-pay .dz-top { margin-bottom: 1.2rem; }
+.dz-pay .stat-row { margin-bottom: 1.2rem; }
+.dz-sheet { background: #fffdf8; color: #15120f; border-radius: 22px; padding: 1.2rem 1.4rem; margin-top: 1rem; }
+.dz-sheet h3 { margin: 0 0 .6rem; font: 600 1rem "Inter", sans-serif; text-transform: none; letter-spacing: -.01em; color: #15120f; }
+.dz-sheet table { box-shadow: none; }
+.dz-sheet { overflow-x: auto; }
