@@ -1111,19 +1111,46 @@ const views = {
     if (q.get("from")) filter.elements.from.value = q.get("from");
     if (q.get("to")) filter.elements.to.value = q.get("to");
     const range = q.get("from") || q.get("to") ? `${q.get("from") || "the start"} to ${q.get("to") || "today"}` : "All of this edition";
+    // each section: a few figures first, its table one click away
+    const n = (v) => Number(v || 0);
+    const money = (v) => n(v).toLocaleString("en", { maximumFractionDigits: 2 });
+    const top = (rows, k) => (rows || []).reduce((best, r) => (!best || n(r[k]) > n(best[k]) ? r : best), null);
+    const dayName = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString([], { day: "numeric", month: "short" }) : "—";
+    const section = (title, tone, figures, rows, cols) => {
+      const holder = el("div", { class: "rs-table", hidden: true });
+      const toggle = el("button", { type: "button", class: "ghost rs-toggle", "aria-expanded": "false", onclick: () => {
+        if (!holder.childNodes.length) holder.append(table(rows, cols));
+        holder.hidden = !holder.hidden;
+        toggle.setAttribute("aria-expanded", String(!holder.hidden));
+        toggle.textContent = holder.hidden ? "View table" : "Hide table";
+      } }, "View table");
+      return el("div", { class: "dz-sheet rs" + (tone ? " " + tone : "") },
+        el("div", { class: "rs-head" }, el("h3", {}, title), (rows || []).length ? toggle : null),
+        el("div", { class: "rs-figs" }, figures.map(([label, value, sub]) => el("div", { class: "rs-fig" },
+          el("span", {}, label), el("b", { class: String(value).length > 9 ? "long" : "" }, String(value)), sub ? el("small", {}, sub) : null))),
+        (rows || []).length ? holder : el("p", { class: "muted" }, "Nothing in these dates yet."));
+    };
+    const st = stats.stamps_per_day || [], od = stats.orders_per_day || [], bc = stats.by_creator_code || [], ev = stats.events || [];
+    const bestStamp = top(st, "stamps"), bestOrder = top(od, "orders"), topCode = top(bc, "revenue_aed");
+    const totalStamps = sum(st, "stamps"), totalOrders = sum(od, "orders");
     return el("div", { class: "dz dz-pay" },
       el("div", { class: "dz-top" }, el("div", {}, el("p", { class: "dz-kicker" }, range), el("h2", { class: "dz-title" }, "Results"))),
       statRow([{ value: stats.followers_total, label: "Followers", accent: true }, { value: stats.followers_gained, label: "Gained in these dates" },
-               { value: sum(stats.stamps_per_day, "stamps"), label: "Stamps given" },
-               { value: sum(stats.orders_per_day, "orders"), label: "Orders" }]),
+               { value: totalStamps, label: "Stamps given" }, { value: totalOrders, label: "Orders" }]),
       el("div", { class: "dz-sheet green" }, el("h3", {}, "Dates"), filter),
       el("div", { class: "dz-split" },
-        el("div", { class: "dz-sheet" }, el("h3", {}, "Stamps per day"), table(stats.stamps_per_day)),
-        el("div", { class: "dz-sheet" }, el("h3", {}, "Orders per day"), table(stats.orders_per_day))),
-      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Sales by creator code"), table(stats.by_creator_code)),
-      el("div", { class: "dz-sheet" }, el("h3", {}, "Your events"), table(stats.events)),
-      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Creator codes"),
-        table(codes, ["code", "student_name", "commission_percent", "visits", "confirmed_orders", "revenue_aed", "commission_aed"])));
+        section("Stamps per day", "", [["Stamps", totalStamps], ["A day on average", st.length ? (totalStamps / st.length).toFixed(1) : 0],
+          ["Busiest day", bestStamp ? dayName(bestStamp.day) : "—", bestStamp ? `${bestStamp.stamps} stamps` : null]], st, ["day", "stamps"]),
+        section("Orders per day", "", [["Orders", totalOrders], ["Confirmed", sum(od, "confirmed")],
+          ["Revenue (AED)", money(sum(od, "revenue_aed"))], ["Busiest day", bestOrder ? dayName(bestOrder.day) : "—", bestOrder ? `${bestOrder.orders} orders` : null]],
+          od, ["day", "orders", "confirmed", "revenue_aed"])),
+      section("Sales by creator code", "purple", [["Codes", bc.length], ["Orders through codes", sum(bc, "orders")],
+        ["Revenue (AED)", money(sum(bc, "revenue_aed"))], ["Top code", topCode && n(topCode.revenue_aed) ? topCode.code : "—"]], bc, ["code", "orders", "revenue_aed"]),
+      section("Your events", "", [["Events", ev.length], ["Bookings", sum(ev, "bookings")], ["Guests", sum(ev, "guests")], ["Checked in", sum(ev, "checked_in")]],
+        ev, ["title_en", "starts_at", "status", "bookings", "guests", "checked_in"]),
+      section("Creator codes", "purple", [["Codes", codes.length], ["Visits", sum(codes, "visits")], ["Confirmed orders", sum(codes, "confirmed_orders")],
+        ["Commission (AED)", money(sum(codes, "commission_aed"))]], codes,
+        ["code", "student_name", "commission_percent", "visits", "confirmed_orders", "revenue_aed", "commission_aed"]));
   },
 
   async earnings() {

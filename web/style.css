@@ -831,11 +831,9 @@ body[data-section="home"] .page-head { display: none; }
                   border-right: 1px solid var(--hair); border-radius: 0; background: #fffdf8; color: var(--cream); text-transform: none; letter-spacing: 0;
                   font-weight: 400; text-align: start; transition: background .3s ease; }
 .biz .stat-tile:last-child { border-right: 0; }
-.biz .stat-tile:hover { background: var(--paper); color: var(--cream); }
 .stat-tile b { font-family: var(--display); font-weight: 400; font-size: 3.4rem; line-height: .9; }
 .stat-tile span { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--cream-2); }
 .stat-tile i { position: absolute; top: 1.2rem; right: 1.3rem; font-style: normal; color: var(--cream-3); transition: transform .4s cubic-bezier(.16,1,.3,1), color .3s ease; }
-.biz .stat-tile:hover i { transform: translateX(4px); color: var(--red); }
 .stat-tile.accent b { color: var(--red); }
 .next-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
 
@@ -1951,20 +1949,20 @@ body.org[data-section="dash"] .page-head { display: none; }
   padding: 1.2rem 1.3rem; border: 1px solid var(--lb-line); border-radius: 22px; background: var(--lb-card); color: var(--lb-ink);
   text-align: start; text-decoration: none; font-family: "Inter", system-ui, sans-serif; box-shadow: var(--lb-shadow);
   transition: transform .2s ease, box-shadow .2s ease; }
-.portal .stat-row .stat-tile:hover, .portal.youth .stat-row a.stat-tile:hover, .portal.biz .stat-row button.stat-tile:hover {
-  background: var(--lb-card); color: var(--lb-ink); transform: translateY(-2px); box-shadow: 0 1px 2px rgba(60,40,20,.06), 0 24px 44px -22px rgba(60,40,20,.48); }
+/* only cards that open something react to the pointer; they lift, and keep their colours */
+.portal .stat-row a.stat-tile:hover, .portal .stat-row button.stat-tile:hover {
+  transform: translateY(-2px); box-shadow: 0 1px 2px rgba(60,40,20,.06), 0 24px 44px -22px rgba(60,40,20,.48); }
 .portal .stat-row .stat-tile span, .portal.youth .stat-row a.stat-tile span { order: -1; padding-right: 2.2rem; font-size: .84rem; font-weight: 500;
   letter-spacing: 0; text-transform: none; color: var(--lb-ink-2); }
 .portal .stat-row .stat-tile b, .portal.youth .stat-row a.stat-tile b { font: 600 2.4rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.03em; color: var(--lb-ink); }
 .portal .stat-row .stat-tile small { font-size: .72rem; color: var(--lb-ink-3); }
 .portal .stat-row .stat-tile i, .portal.youth .stat-row a.stat-tile i { position: absolute; top: 1rem; right: 1rem; display: grid; place-items: center;
   width: 32px; height: 32px; border-radius: 50%; background: #1c1712; color: #fff; font-style: normal; font-size: .85rem; transition: transform .2s ease; }
-.portal .stat-row .stat-tile:hover i { transform: rotate(45deg); color: #fff; }
+.portal .stat-row a.stat-tile:hover i, .portal .stat-row button.stat-tile:hover i { transform: rotate(45deg); }
 .portal .stat-row .stat-tile.accent, .portal.youth .stat-row a.stat-tile.accent, .portal.biz .stat-row button.stat-tile.accent { background: var(--dz-warm); border-color: transparent; color: #1c130c; }
 .portal .stat-row .stat-tile.accent b, .portal.youth .stat-row a.stat-tile.accent b { color: #1c130c; }
 .portal .stat-row .stat-tile.accent span, .portal.youth .stat-row a.stat-tile.accent span { color: rgba(28,19,12,.72); }
 .portal .stat-row .stat-tile.accent i { background: #fff; color: #1c130c; }
-.portal .stat-row .stat-tile.accent:hover { background: var(--dz-warm); color: #1c130c; }
 
 /* charts as light beige cards */
 .portal .chart { background: var(--lb-card); border: 1px solid var(--lb-line); border-radius: 24px; color: var(--lb-ink); padding: 1.4rem 1.5rem 1.1rem; box-shadow: var(--lb-shadow); }
@@ -2140,3 +2138,20 @@ body.org[data-section="dash"] .page-head { display: none; }
 @media (max-width: 800px) { .dz-split { grid-template-columns: 1fr; } }
 .np-field > button.dl-add { align-self: flex-start; }
 .biz button.fb-chip { text-transform: capitalize; }
+
+/* ===================== v91 ===================== */
+/* results: figures first, table on demand */
+.rs-head { display: flex; justify-content: space-between; align-items: center; gap: .8rem; margin-bottom: .8rem; }
+.rs-head h3 { margin: 0; }
+.biz .dz button.rs-toggle { padding: .45rem 1rem; border-radius: 999px; font: 600 .74rem "Inter", sans-serif; letter-spacing: 0; text-transform: none;
+  background: #1c1712; color: #fff; border: 1px solid #1c1712; }
+.biz .dz button.rs-toggle:hover { background: #000; color: #fff; }
+.biz .dz button.rs-toggle[aria-expanded="true"] { background: transparent; color: #1c1712; }
+.rs-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; }
+.rs-fig { display: flex; flex-direction: column; gap: .3rem; padding: .8rem .9rem; border-radius: 14px; background: rgba(255,253,248,.72); border: 1px solid rgba(28,23,18,.06); }
+.rs-fig span { font-size: .74rem; color: rgba(28,23,18,.62); }
+.rs-fig b { font: 600 1.55rem/1 "Inter", system-ui, sans-serif; letter-spacing: -.02em; color: #1c1712; }
+.rs-fig small { font-size: .7rem; color: rgba(28,23,18,.5); }
+.rs-table { margin-top: .9rem; }
+.rs > .muted { margin: .8rem 0 0; }
+.rs-fig b.long { font-size: .95rem; line-height: 1.25; overflow-wrap: anywhere; }

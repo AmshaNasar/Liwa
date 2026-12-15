@@ -216,6 +216,8 @@ app.add_api_route("/b/{business_id}", _page("b.html"), include_in_schema=False)
 app.add_api_route("/calendar", _page("calendar.html"), include_in_schema=False)
 app.add_api_route("/consent/{token}", _page("consent.html"), include_in_schema=False)
 app.add_api_route("/verify/{code}", _page("verify.html"), include_in_schema=False)
+# Browsers ask for /favicon.ico on their own; answer with the SVG icon the pages link to.
+app.add_api_route("/favicon.ico", lambda: FileResponse(WEB_DIR / "favicon.svg", media_type="image/svg+xml"), include_in_schema=False)
 
 if WEB_DIR.exists():
     app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
