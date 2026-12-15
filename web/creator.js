@@ -96,16 +96,8 @@ const views = {
     const list = (title, key, all, rows, none) => el("section", { class: "panel y-list" },
       div("y-head", el("h2", {}, title), el("a", { class: "y-a", href: "#" + key }, all)), ...(rows.length ? rows : [p("muted", none)]));
 
-    // Same layout as the business home: a picture hero with your name, a row of numbers, then your lists.
-    const strip = (cls, src) => el("div", { class: "strip " + cls }, el("img", { src, alt: "" }));
-    const hero = el("section", { class: "biz-hero y-hero" },
-      strip("s1", "/img/liwa-festival.jpg"), strip("s2", PROFILE.avatar_url || "/img/ch-creators.jpg"),
-      el("div", { class: "hero-mid" },
-        el("p", { class: "tag" }, `(${[label(PROFILE.home_area), label(PROFILE.education_level)].filter(Boolean).join(" · ") || "Al Dhafra"})`),
-        el("h2", { class: "display" }, PROFILE.full_name),
-        el("p", { class: "hero-line" }, (PROFILE.bio_en || "Telling the stories of Al Dhafra.").slice(0, 140)),
-        el("a", { class: "pill-link", href: "#portfolio" }, t("View my portfolio", "معرض أعمالي"), el("span", {}, "→"))),
-      strip("s3", "/img/ch-stories.jpg"), strip("s4", "/img/liwa-dates.jpg"));
+    // The banner: a jigsaw of the region's heritage with one piece missing, the student's own.
+    const hero = heritagePuzzle({ firstName: (PROFILE.full_name || "").split(/\s+/)[0] || t("Friend", "صديقي"), profileHref: "#portfolio" });
     const activeCollabs = collabs.filter((c) => !["completed", "cancelled"].includes(c.status)).length;
     const tile = (n, text, key, accent) => el("a", { class: "stat-tile" + (accent ? " accent" : ""), href: "#" + key },
       el("b", {}, String(n).padStart(2, "0")), el("span", {}, text), el("i", {}, "→"));

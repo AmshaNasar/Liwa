@@ -499,3 +499,53 @@ body.youth[data-section="home"] #page-head { display: none; }
 .y-rail > .y-card { margin: 0; }
 @media (max-width: 600px) { .y-rail { grid-auto-columns: 82%; } }
 .y-grid.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+
+/* ---------- student home: the heritage jigsaw banner (v80) ---------- */
+.pz { position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 2fr); grid-template-areas: "copy stage" "piece stage";
+  grid-template-rows: auto 1fr; gap: 1.6rem 2.6rem; margin: 0 0 2rem; padding: 2rem; background: #fffdf8; border: 1px solid var(--line); }
+.pz-copy { grid-area: copy; display: flex; flex-direction: column; align-items: flex-start; }
+.pz-stage { grid-area: stage; align-self: center; position: relative; }
+.pz-board { display: block; width: 100%; height: auto; box-shadow: 0 30px 60px -40px rgba(20,17,14,.6); }
+.pz-kicker { margin: 0 0 .7rem; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.pz-title { margin: 0; font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(2.2rem, 4.4vw, 3.8rem); line-height: .92; color: var(--ink); }
+.pz-text { margin: 1rem 0 0; max-width: 40ch; font-size: .9rem; line-height: 1.6; color: var(--muted); }
+.pz-name { margin: .9rem 0 0; font-family: var(--script); font-size: clamp(1.7rem, 2.6vw, 2.3rem); line-height: 1.1; color: var(--accent); }
+.pz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; margin-top: 1.2rem; }
+.pz-actions .pill-link { margin-top: 0; }
+.portal.youth button.pz-btn { border-radius: 999px; padding: .6rem 1.2rem; font: 600 .72rem var(--body); letter-spacing: .14em; text-transform: uppercase;
+  background: var(--ink); color: #fff; border: 1px solid var(--ink); box-shadow: none; }
+.portal.youth button.pz-btn:hover { background: transparent; color: var(--ink); transform: none; box-shadow: none; }
+
+/* the cuts and the gap (SVG) */
+.pz-cut-dark { fill: none; stroke: rgba(20,17,14,.34); stroke-width: 1.4; }
+.pz-cut-light { fill: none; stroke: rgba(255,255,255,.3); stroke-width: 1.1; }
+.pz-gap { transition: opacity .6s ease; }
+.pz-gap-fill path { fill: #fffdf8; }
+.pz-gap-shade { fill: none; stroke: rgba(20,17,14,.55); stroke-width: 18; filter: url(#pz-soft); }
+.pz-rim { fill: none; stroke: rgba(20,17,14,.6); stroke-width: 1.6; }
+.pz-piece-rim { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 2.2; }
+
+/* the loose piece */
+.portal.youth button.pz-piece { grid-area: piece; justify-self: end; align-self: end; position: relative; z-index: 3; padding: 0; margin: 0 0 .4rem;
+  background: none; border: 0; border-radius: 0; box-shadow: none; cursor: grab; transform: translate(0, 0);
+  transition: transform .95s cubic-bezier(.65,0,.25,1); }
+.portal.youth button.pz-piece:hover { background: none; box-shadow: none; transform: translate(0, -4px); }
+.portal.youth button.pz-piece:focus-visible { outline: 2px solid var(--accent); outline-offset: 8px; }
+.pz-tilt { display: block; transform: rotate(-8deg); transform-origin: 50% 50%; animation: pz-float 5.5s ease-in-out infinite; transition: transform .95s cubic-bezier(.65,0,.25,1); }
+.pz-piece-svg { display: block; height: auto; width: 180px; filter: drop-shadow(0 22px 22px rgba(20,17,14,.35)); transition: filter .6s ease; }
+@keyframes pz-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+.pz.placing button.pz-piece, .pz.placing button.pz-piece:hover { transform: translate(var(--pz-x), var(--pz-y)); cursor: default; }
+.pz.placing .pz-tilt { transform: rotate(0deg); animation: none; }
+.pz.placing .pz-piece-svg { filter: drop-shadow(0 0 0 rgba(20,17,14,0)); }
+.pz.done .pz-gap { opacity: 0; }
+.pz.done button.pz-piece { visibility: hidden; transition: none; }
+@media (prefers-reduced-motion: reduce) { .pz-tilt { animation: none; } .pz button.pz-piece, .pz-tilt, .pz-gap { transition: none !important; } }
+
+@media (max-width: 900px) {
+  .pz { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "stage stage" "copy piece"; grid-template-rows: auto auto; padding: 1.2rem; gap: 1.4rem; }
+  .pz-title { font-size: clamp(2rem, 8vw, 2.8rem); }
+}
+@media (max-width: 520px) {
+  .pz { grid-template-columns: 1fr; grid-template-areas: "stage" "piece" "copy"; }
+  .portal.youth button.pz-piece { justify-self: center; }
+}
