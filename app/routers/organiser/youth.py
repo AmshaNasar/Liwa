@@ -53,3 +53,9 @@ def appoint(data: AppointIn, user: User = Depends(organiser_user), db: Session =
 def end(ambassador_id: uuid.UUID, user: User = Depends(organiser_user), db: Session = Depends(get_db)):
     a = amb.end(db, user, ambassador_id)
     return {"id": a.id, "ended_at": a.ended_at}
+
+
+@router.get("/students/{student_id}/report")
+def student_report(student_id: uuid.UUID, db: Session = Depends(get_db)):
+    """A student's profile and record, for judging an ambassador or a candidate."""
+    return amb.report(db, student_id)

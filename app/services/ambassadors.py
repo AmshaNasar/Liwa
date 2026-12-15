@@ -249,3 +249,75 @@ def public_youth(db: Session) -> dict[str, Any]:
     return {"ambassadors": ambassadors, "internships": internships,
             "totals": {"interns_now": count("active"), "internships_completed": count("completed"),
                        "ambassadors": len(ambassadors)}}
+
+
+def report(db: Session, student_id: uuid.UUID) -> dict[str, Any]:
+    """Everything the organisers need to judge an ambassador or a candidate: who they are, what they've
+    done (gigs, stories, internships, volunteering) and the endorsements they've given and received."""
+    from app.models import Event, Gig  # local: only this report needs them
+
+    row = db.execute(select(StudentProfile, User).join(User, User.id == StudentProfile.user_id)
+                     .where(StudentProfile.id == student_id)).first()
+    if row is None:
+        raise not_found("student")
+    s, u = row
+    role = db.scalars(select(Ambassador).where(Ambassador.student_id == s.id)
+                      .order_by(Ambassador.appointed_at.desc())).first()
+    gigs = db.execute(
+        select(Gig.title_en, Gig.title_ar, BusinessProfile.name_en, BusinessProfile.name_ar, Collaboration.approved_at)
+        .join(Collaboration, Collaboration.gig_id == Gig.id)
+        .join(BusinessProfile, BusinessProfile.id == Collaboration.business_id)
+        .where(Collaboration.student_id == s.id, Collaboration.status == "approved")
+        .order_by(Collaboration.approved_at.desc().nulls_last()).limit(8)).all()
+    stories = db.execute(
+        select(StorySession.scheduled_at, StorySession.heritage_topics, BusinessProfile.name_en, BusinessProfile.name_ar)
+        .join(Collaboration, Collaboration.id == StorySession.collaboration_id)
+        .join(BusinessProfile, BusinessProfile.id == Collaboration.business_id)
+        .where(Collaboration.student_id == s.id, StorySession.status == "completed")
+        .order_by(StorySession.scheduled_at.desc()).limit(8)).all()
+    placements = db.execute(
+        select(Internship.title_en, Internship.title_ar, Internship.track, BusinessProfile.name_en,
+               BusinessProfile.name_ar, InternshipPlacement.status, InternshipPlacement.verified_hours)
+        .join(InternshipPlacement, InternshipPlacement.internship_id == Internship.id)
+        .join(BusinessProfile, BusinessProfile.id == Internship.business_id)
+        .where(InternshipPlacement.student_id == s.id,
+               InternshipPlacement.status.in_(("active", "completed")))
+        .order_by(InternshipPlacement.created_at.desc())).all()
+    volunteering = db.execute(
+        select(Event.title_en, Event.title_ar, Event.starts_at, VolunteerSignup.hours, VolunteerSignup.role_text)
+        .join(VolunteerSignup, VolunteerSignup.event_id == Event.id)
+        .where(VolunteerSignup.student_id == s.id, VolunteerSignup.status == "attended",
+               VolunteerSignup.verified_at.is_not(None))
+        .order_by(Event.starts_at.desc()).limit(8)).all()
+    received = db.execute(
+        select(StudentProfile.full_name, Ambassador.area, Endorsement.note, Endorsement.created_at)
+        .join(Ambassador, Ambassador.id == Endorsement.ambassador_id)
+        .join(StudentProfile, StudentProfile.id == Ambassador.student_id)
+        .where(Endorsement.student_id == s.id).order_by(Endorsement.created_at.desc())).all()
+    given = []
+    if role is not None:
+        given = db.execute(
+            select(StudentProfile.full_name, Endorsement.note, Endorsement.created_at)
+            .join(StudentProfile, StudentProfile.id == Endorsement.student_id)
+            .where(Endorsement.ambassador_id == role.id).order_by(Endorsement.created_at.desc())).all()
+    name = lambda en, ar: en or ar  # noqa: E731
+    return {
+        "student_id": s.id, "full_name": s.full_name, "avatar_url": s.avatar_url, "status": u.status,
+        "email": u.email, "phone": u.phone, "joined": s.created_at, "is_minor": is_minor(s.date_of_birth),
+        "education_level": s.education_level, "institution_name": s.institution_name, "grade_or_year": s.grade_or_year,
+        "home_area": s.home_area, "bio_en": s.bio_en, "skills": s.skills, "languages": s.languages,
+        "platforms": s.platforms, "rating_avg": s.rating_avg, "rating_count": s.rating_count,
+        "ambassador": None if role is None else {
+            "id": role.id, "area": role.area, "citation_en": role.citation_en, "appointed_at": role.appointed_at,
+            "ended_at": role.ended_at, "endorsements_given": len(given)},
+        **_stats(db, [s.id])[s.id],
+        "gigs": [{"title": name(t_en, t_ar), "business": name(b_en, b_ar), "at": at} for t_en, t_ar, b_en, b_ar, at in gigs],
+        "stories": [{"at": at, "topics": topics, "business": name(b_en, b_ar)} for at, topics, b_en, b_ar in stories],
+        "internships": [{"title": name(t_en, t_ar), "track": track, "business": name(b_en, b_ar), "status": st,
+                         "verified_hours": hrs} for t_en, t_ar, track, b_en, b_ar, st, hrs in placements],
+        "volunteering": [{"event": name(t_en, t_ar), "at": at, "hours": hrs, "role": role_text}
+                         for t_en, t_ar, at, hrs, role_text in volunteering],
+        "endorsements_received": [{"by": first_name(by), "area": area, "note": note, "at": at}
+                                  for by, area, note, at in received],
+        "endorsements_given": [{"to": to, "note": note, "at": at} for to, note, at in given],
+    }

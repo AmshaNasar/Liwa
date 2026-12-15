@@ -2,12 +2,13 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import organiser_user
 from app.db import get_db
 from app.errors import ApiError
-from app.models import User
+from app.models import BusinessProfile, User
 from app.schemas.organiser import DecisionIn, RevokeConsentIn
 from app.schemas.views import business_for_organiser, event_out, student_for_organiser
 from app.services import approvals, consent
@@ -22,7 +23,11 @@ def list_approvals(type: Literal["business", "student", "event"], db: Session = 
         return [business_for_organiser(p, u) for p, u in approvals.pending_businesses(db)]
     if type == "student":
         return [student_for_organiser(p, u, consent.latest(db, p.id)) for p, u in approvals.pending_students(db)]
-    return [event_out(e) for e in approvals.pending_events(db)]
+    events = approvals.pending_events(db)
+    hosts = {b.id: b for b in db.scalars(select(BusinessProfile).where(
+        BusinessProfile.id.in_({e.host_business_id for e in events})))} if events else {}
+    return [{**event_out(e).model_dump(), "host_name_en": getattr(hosts.get(e.host_business_id), "name_en", None),
+             "host_name_ar": getattr(hosts.get(e.host_business_id), "name_ar", None)} for e in events]
 
 
 @router.post("/approvals/{type}/{item_id}")

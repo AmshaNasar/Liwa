@@ -163,9 +163,7 @@ This is the full loop: **organiser approves → business posts a gig → student
    - A business can also mark its own earnings paid from its **Payments** tab.
 9. **Dashboard updates.** Back on the **Dashboard** tab, *active students* has gone up by 1, and youth earnings paid have gone up by the fee plus the commission.
 
-> **Dashboard note: current edition vs past edition.** The dashboard defaults to the **current** festival edition, and in the seed data that edition is happening now (its dates span today). Metrics defined as "after the festival ended" are therefore zero for it by definition: return visits and post-festival orders, and the return rate built from them.
->
-> The seed puts rich after-festival data on the **past** edition. Pick it in the Dashboard tab's edition selector, or call `GET /api/v1/organiser/dashboard/returns?edition_id=<past edition id>`. It shows a return rate of about 28%, about 30 post-festival orders and the creator-code share. The visitor loop funnel (stamps → follows → orders) is populated for the current edition.
+> **Dashboard note.** The dashboard always shows the **current** festival edition, and in the seed data that edition is happening now (its dates span today). Metrics defined as "after the festival ended" (return visits, post-festival orders and the return rate built from them) are therefore zero until it ends. The visitor loop funnel (stamps → follows → orders) is populated for the current edition.
 
 ---
 

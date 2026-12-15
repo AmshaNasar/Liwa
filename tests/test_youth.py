@@ -262,3 +262,34 @@ async def test_candidates_rank_and_exclude_current(client, db, world):
     cands = (await client.get(f"{O}/ambassadors/candidates", params={"area": "liwa"}, headers=f.headers(w["org"]))).json()
     assert [c["full_name"] for c in cands] == ["Someone Else"]
 
+
+
+async def test_student_report_for_organisers(client, db, world):
+    w = world
+    await appoint(client, w, w["sp"])
+    _, local = f.student(db, full_name="Hamdan Local", home_area="liwa")
+    await client.put(f"{C}/ambassador/endorsements/{local.id}", headers=f.headers(w["su"]), json={"note": "Reliable"})
+    iid = (await open_internship(client, w))["id"]
+    await apply_and_accept(client, w, iid)
+
+    amb = (await client.get(f"{O}/students/{w['sp'].id}/report", headers=f.headers(w["org"]))).json()
+    assert amb["full_name"] == "Sara Al Mansoori" and amb["ambassador"]["area"] == "liwa"
+    assert amb["endorsements_given"][0]["to"] == "Hamdan Local" and amb["ambassador"]["endorsements_given"] == 1
+    assert amb["internships_active"] == 1 and amb["internships"][0]["business"] == "Palm Grove"
+    assert amb["email"] == w["su"].email
+
+    cand = (await client.get(f"{O}/students/{local.id}/report", headers=f.headers(w["org"]))).json()
+    assert cand["ambassador"] is None and cand["endorsements_given"] == []
+    assert cand["endorsements_received"][0] == {"by": "Sara", "area": "liwa", "note": "Reliable",
+                                                "at": cand["endorsements_received"][0]["at"]}
+
+    # organisers only
+    assert (await client.get(f"{O}/students/{local.id}/report", headers=f.headers(w["su"]))).status_code == 403
+    r = await client.get(f"{O}/students/00000000-0000-0000-0000-000000000000/report", headers=f.headers(w["org"]))
+    assert r.status_code == 404
+
+
+async def test_pending_events_name_their_host(client, db, world):
+    f.event(db, world["biz"], status="pending")
+    rows = (await client.get(f"{O}/approvals?type=event", headers=f.headers(world["org"]))).json()
+    assert rows[0]["host_name_en"] == "Palm Grove" and rows[0]["title_en"] == "Date harvest day"

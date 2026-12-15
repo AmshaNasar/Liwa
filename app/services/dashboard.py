@@ -3,7 +3,7 @@
 Conventions
 - The edition window is [starts_on 00:00, ends_on + 1 day 00:00) in Asia/Dubai.
   "After ends_on" means at or after the end of that window.
-- ?from=&to= are Dubai dates (inclusive) and filter each metric's own timestamp.
+- Each section covers the current edition; figures outside the edition window are all time.
 - Days and months are bucketed in Asia/Dubai.
 """
 
@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.errors import ApiError, not_found
+from app.errors import ApiError
 from app.models import FestivalEdition
 from app.services.common import dubai_day_after, dubai_day_start
 from app.services.festivals import current_edition
@@ -29,33 +29,18 @@ class Scope:
     edition: FestivalEdition
     ed_start: datetime
     ed_end: datetime  # exclusive: first instant after ends_on
-    f: datetime | None
-    t: datetime | None
 
     @property
     def params(self) -> dict[str, Any]:
-        return {"ed": self.edition.id, "ed_start": self.ed_start, "ed_end": self.ed_end, "f": self.f, "t": self.t}
+        return {"ed": self.edition.id, "ed_start": self.ed_start, "ed_end": self.ed_end}
 
 
-def resolve_scope(db: Session, edition_id: uuid.UUID | None, from_: date | None, to: date | None) -> Scope:
-    if edition_id:
-        ed = db.get(FestivalEdition, edition_id)
-        if ed is None:
-            raise not_found("festival_edition")
-    else:
-        ed = current_edition(db)
-        if ed is None:
-            raise ApiError(404, "NO_CURRENT_EDITION")
-    if from_ and to and to < from_:
-        raise ApiError(422, "VALIDATION_ERROR")
-    return Scope(ed, dubai_day_start(ed.starts_on), dubai_day_after(ed.ends_on),
-                 dubai_day_start(from_) if from_ else None, dubai_day_after(to) if to else None)
-
-
-def _rng(col: str) -> str:
-    """Range filter on a fixed (code-defined) column; values are always bound parameters."""
-    return (f"(CAST(:f AS timestamptz) IS NULL OR {col} >= CAST(:f AS timestamptz)) AND "
-            f"(CAST(:t AS timestamptz) IS NULL OR {col} < CAST(:t AS timestamptz))")
+def resolve_scope(db: Session) -> Scope:
+    """Every section covers the current festival edition."""
+    ed = current_edition(db)
+    if ed is None:
+        raise ApiError(404, "NO_CURRENT_EDITION")
+    return Scope(ed, dubai_day_start(ed.starts_on), dubai_day_after(ed.ends_on))
 
 
 def _one(db: Session, sql: str, p: dict) -> Any:
@@ -100,29 +85,28 @@ CONFIRMED = "status IN ('confirmed','fulfilled') AND confirmed_at IS NOT NULL"
 def overview(db: Session, s: Scope) -> dict[str, Any]:
     p = s.params
     earnings = dict(db.execute(text(
-        f"SELECT status, COALESCE(SUM(amount_aed),0) FROM earnings WHERE {_rng('created_at')} GROUP BY status"), p).all())
+        "SELECT status, COALESCE(SUM(amount_aed),0) FROM earnings GROUP BY status"), p).all())
     return {
         **_meta(s),
-        # What each figure covers: "edition" = this festival edition only; "range" = the ?from/to dates
-        # (all time when none are given); "now" = a count of accounts as they stand today;
-        # "after_edition" = since the edition ended (within the dates, if given).
-        "scopes": {"passport_holders": "range", "stamps": "edition", "active_businesses": "now",
+        # What each figure covers: "edition" = this festival edition only; "all_time" = since the platform began;
+        # "now" = a count of accounts as they stand today; "after_edition" = since the edition ended.
+        "scopes": {"passport_holders": "all_time", "stamps": "edition", "active_businesses": "now",
                    "active_students": "now", "return_visits": "after_edition", "post_festival_orders": "after_edition",
-                   "youth_earnings_owed_aed": "range", "youth_earnings_paid_aed": "range",
-                   "volunteering_hours": "range"},
-        "passport_holders": _one(db, f"SELECT COUNT(*) FROM passport_holders WHERE {_rng('created_at')}", p),
-        "stamps": _one(db, f"SELECT COUNT(*) FROM stamps WHERE festival_edition_id = :ed AND {_rng('stamped_at')}", p),
+                   "youth_earnings_owed_aed": "all_time", "youth_earnings_paid_aed": "all_time",
+                   "volunteering_hours": "all_time"},
+        "passport_holders": _one(db, "SELECT COUNT(*) FROM passport_holders", p),
+        "stamps": _one(db, "SELECT COUNT(*) FROM stamps WHERE festival_edition_id = :ed", p),
         "active_businesses": _one(db, "SELECT COUNT(*) FROM users WHERE role='business' AND status='active'", p),
         "active_students": _one(db, "SELECT COUNT(*) FROM users WHERE role='student' AND status='active'", p),
         "return_visits": _one(db, "SELECT COUNT(*) FROM bookings WHERE status='checked_in' AND checked_in_at >= :ed_end "
-                                  f"AND {_rng('checked_in_at')}", p),
+                                  "", p),
         "post_festival_orders": _one(db, f"SELECT COUNT(*) FROM orders WHERE {CONFIRMED} AND confirmed_at >= :ed_end "
-                                         f"AND {_rng('confirmed_at')}", p),
+                                         "", p),
         "youth_earnings_owed_aed": _money(earnings.get("owed")),
         "youth_earnings_paid_aed": _money(earnings.get("paid")),
         "volunteering_hours": str(Decimal(_one(db, "SELECT COALESCE(SUM(hours),0) FROM volunteer_signups "
                                                     "WHERE status='attended' AND verified_at IS NOT NULL "
-                                                    f"AND {_rng('verified_at')}", p))),
+                                                    "", p))),
     }
 
 
@@ -134,19 +118,18 @@ def festival(db: Session, s: Scope) -> dict[str, Any]:
         **_meta(s),
         "stamps_per_day": _rows(db, f"""
             SELECT (stamped_at AT TIME ZONE '{TZ}')::date AS day, COUNT(*) AS stamps
-            FROM stamps WHERE festival_edition_id = :ed AND {_rng('stamped_at')}
+            FROM stamps WHERE festival_edition_id = :ed
             GROUP BY 1 ORDER BY 1""", p),
-        "top_stalls": _rows(db, f"""
+        "top_stalls": _rows(db, """
             SELECT st.id AS stall_id, st.stall_label, b.id AS business_id, b.name_en, b.name_ar, COUNT(*) AS stamps
             FROM stamps sp JOIN stalls st ON st.id = sp.stall_id JOIN business_profiles b ON b.id = st.business_id
-            WHERE sp.source = 'stall' AND sp.festival_edition_id = :ed AND {_rng('sp.stamped_at')}
+            WHERE sp.source = 'stall' AND sp.festival_edition_id = :ed
             GROUP BY st.id, st.stall_label, b.id, b.name_en, b.name_ar
             ORDER BY stamps DESC, st.stall_label LIMIT 10""", p),
-        "followers_gained": _rows(db, f"""
+        "followers_gained": _rows(db, """
             SELECT b.id AS business_id, b.name_en, b.name_ar, COUNT(f.id) AS followers_gained
             FROM business_profiles b
             JOIN follows f ON f.business_id = b.id AND f.created_at >= :ed_start AND f.created_at < :ed_end
-                 AND {_rng('f.created_at')}
             GROUP BY b.id, b.name_en, b.name_ar ORDER BY followers_gained DESC, b.name_en""", p),
     }
 
@@ -156,21 +139,21 @@ def festival(db: Session, s: Scope) -> dict[str, Any]:
 def returns(db: Session, s: Scope) -> dict[str, Any]:
     p = s.params
     stamped = _one(db, "SELECT COUNT(DISTINCT passport_holder_id) FROM stamps WHERE festival_edition_id = :ed", p)
-    returned = _one(db, f"""
+    returned = _one(db, """
         SELECT COUNT(DISTINCT sp.passport_holder_id) FROM stamps sp
         WHERE sp.festival_edition_id = :ed AND EXISTS (
             SELECT 1 FROM bookings bk WHERE bk.passport_holder_id = sp.passport_holder_id
-            AND bk.status = 'checked_in' AND bk.checked_in_at >= :ed_end AND {_rng('bk.checked_in_at')})""", p)
+            AND bk.status = 'checked_in' AND bk.checked_in_at >= :ed_end)""", p)
     return {
         **_meta(s),
         "checkins_by_month": _rows(db, f"""
             SELECT to_char(date_trunc('month', checked_in_at AT TIME ZONE '{TZ}'), 'YYYY-MM') AS month,
                    COUNT(*) AS checkins
-            FROM bookings WHERE status = 'checked_in' AND checked_in_at >= :ed_end AND {_rng('checked_in_at')}
+            FROM bookings WHERE status = 'checked_in' AND checked_in_at >= :ed_end
             GROUP BY 1 ORDER BY 1""", p),
-        "unique_returning_holders": _one(db, f"""
+        "unique_returning_holders": _one(db, """
             SELECT COUNT(DISTINCT passport_holder_id) FROM bookings
-            WHERE status = 'checked_in' AND checked_in_at >= :ed_end AND {_rng('checked_in_at')}""", p),
+            WHERE status = 'checked_in' AND checked_in_at >= :ed_end""", p),
         "holders_stamped_in_edition": stamped,
         "stamped_holders_who_returned": returned,
         # holders with >=1 stamp in the edition who later checked in to any event / holders with >=1 stamp
@@ -182,7 +165,7 @@ def returns(db: Session, s: Scope) -> dict[str, Any]:
 
 def orders(db: Session, s: Scope) -> dict[str, Any]:
     p = s.params
-    post = f"{CONFIRMED} AND confirmed_at >= :ed_end AND {_rng('confirmed_at')}"
+    post = f"{CONFIRMED} AND confirmed_at >= :ed_end"
     total = _one(db, f"SELECT COUNT(*) FROM orders WHERE {post}", p)
     with_code = _one(db, f"SELECT COUNT(*) FROM orders WHERE {post} AND creator_code_id IS NOT NULL", p)
     # A repeat customer has 2+ confirmed orders at the same business, matched by the same
@@ -220,16 +203,16 @@ def youth(db: Session, s: Scope) -> dict[str, Any]:
             FROM student_profiles sp JOIN users u ON u.id = sp.user_id
             WHERE u.status = 'active' GROUP BY 1, 2 ORDER BY 1, 2""", p),
         "gigs_completed": _one(db, "SELECT COUNT(*) FROM collaborations c JOIN gigs g ON g.id = c.gig_id "
-                                   f"WHERE g.status = 'completed' AND c.status = 'approved' AND {_rng('c.approved_at')}", p),
-        "earnings_by_type_and_status": _rows(db, f"""
+                                   "WHERE g.status = 'completed' AND c.status = 'approved'", p),
+        "earnings_by_type_and_status": _rows(db, """
             SELECT type, status, COUNT(*) AS count, COALESCE(SUM(amount_aed), 0) AS amount_aed
-            FROM earnings WHERE {_rng('created_at')} GROUP BY 1, 2 ORDER BY 1, 2""", p),
-        "top_creators_by_attributed_sales": _rows(db, f"""
+            FROM earnings GROUP BY 1, 2 ORDER BY 1, 2""", p),
+        "top_creators_by_attributed_sales": _rows(db, """
             SELECT sp.id AS student_id, sp.full_name, COUNT(o.id) AS orders,
                    COALESCE(SUM(o.total_aed), 0) AS attributed_sales_aed
             FROM orders o JOIN creator_codes cc ON cc.id = o.creator_code_id
             JOIN student_profiles sp ON sp.id = cc.student_id
-            WHERE o.status IN ('confirmed','fulfilled') AND o.confirmed_at IS NOT NULL AND {_rng('o.confirmed_at')}
+            WHERE o.status IN ('confirmed','fulfilled') AND o.confirmed_at IS NOT NULL
             GROUP BY sp.id, sp.full_name ORDER BY attributed_sales_aed DESC, orders DESC LIMIT 10""", p),
     }
 
@@ -241,15 +224,15 @@ def heritage(db: Session, s: Scope) -> dict[str, Any]:
     return {
         **_meta(s),
         "story_sessions_completed": _one(db, "SELECT COUNT(*) FROM story_sessions WHERE status = 'completed' "
-                                             f"AND {_rng('scheduled_at')}", p),
-        "topics_covered": _rows(db, f"""
+                                             "", p),
+        "topics_covered": _rows(db, """
             SELECT topic, COUNT(*) AS sessions
             FROM story_sessions, unnest(heritage_topics) AS topic
-            WHERE status = 'completed' AND {_rng('scheduled_at')} GROUP BY topic ORDER BY sessions DESC, topic""", p),
+            WHERE status = 'completed' GROUP BY topic ORDER BY sessions DESC, topic""", p),
         "volunteering_hours": str(Decimal(_one(db, "SELECT COALESCE(SUM(hours), 0) FROM volunteer_signups "
                                                    "WHERE status = 'attended' AND verified_at IS NOT NULL "
-                                                   f"AND {_rng('verified_at')}", p))),
-        "certificates_issued": _one(db, f"SELECT COUNT(*) FROM certificates WHERE {_rng('issued_at')}", p),
+                                                   "", p))),
+        "certificates_issued": _one(db, "SELECT COUNT(*) FROM certificates", p),
     }
 
 
@@ -259,10 +242,10 @@ def loop(db: Session, s: Scope) -> dict[str, Any]:
     """Nested funnel: holders stamped in the edition -> of those, following any business ->
     of those, with a confirmed order (linked passport) or an event check-in since the edition began."""
     p = s.params
-    row = db.execute(text(f"""
+    row = db.execute(text("""
         WITH stamped AS (
             SELECT DISTINCT passport_holder_id AS h FROM stamps
-            WHERE festival_edition_id = :ed AND {_rng('stamped_at')}),
+            WHERE festival_edition_id = :ed),
         following AS (
             SELECT h FROM stamped WHERE EXISTS (SELECT 1 FROM follows f WHERE f.passport_holder_id = stamped.h)),
         converted AS (

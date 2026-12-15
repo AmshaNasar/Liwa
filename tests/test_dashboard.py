@@ -106,15 +106,6 @@ async def test_overview_festival_and_csv(client, db, world):
         assert (await client.get(f"/api/v1/organiser/dashboard/{section}", headers=h)).status_code == 200
 
 
-async def test_date_range_filter(client, db, world):
-    org = f.organiser(db)
-    t = dubai_today()
-    # A window that excludes every post-festival order.
-    frm, to = (t - timedelta(days=200)).isoformat(), (t - timedelta(days=100)).isoformat()
-    r = (await client.get(f"/api/v1/organiser/dashboard/orders?from={frm}&to={to}", headers=f.headers(org))).json()
-    assert r["post_festival_confirmed_orders"] == 0
-
-
 async def test_no_current_edition(client, db):
     org = f.organiser(db)
     r = await client.get("/api/v1/organiser/dashboard/overview", headers=f.headers(org))

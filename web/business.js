@@ -52,18 +52,186 @@ function carousel(items, label) {
     track);
 }
 
-function heroOf(p) {
-    const strips = [p.cover_url || pic(0), pic(1), pic(2), p.logo_url || pic(3)];
-    return el("section", { class: "biz-hero" },
-      el("div", { class: "strip s1" }, el("img", { src: strips[0], alt: "" })),
-      el("div", { class: "strip s2" }, el("img", { src: strips[1], alt: "" })),
-      el("div", { class: "hero-mid" },
-        el("p", { class: "tag" }, `(${words(p.category) || "business"} · ${words(p.area) || "al dhafra"})`),
-        el("h2", { class: "display" }, p.name_en || "Your business"),
-        el("p", { class: "hero-line" }, (p.story_en || "Rooted in Liwa. Told by young creators.").slice(0, 140)),
-        el("a", { class: "pill-link", href: `/b/${p.id}` }, "View public page", el("span", {}, "→"))),
-      el("div", { class: "strip s3" }, el("img", { src: strips[2], alt: "" })),
-      el("div", { class: "strip s4" }, el("img", { src: strips[3], alt: "" })));
+// A carousel of cards that moves as you scroll sideways (trackpad, shift + wheel, or the wheel over it), drag, or use
+// the arrows. Cards grow towards the middle and lean away at the edges, so the row feels like it turns as it moves.
+function scrollCarousel(cards, label) {
+  const track = el("div", { class: "sc-track", tabindex: "0", "aria-label": "Products, scroll sideways" }, cards);
+  const count = el("span", { class: "car-count" }, `01 / ${pad(cards.length)}`);
+  const bar = el("i", {});
+  const step = (dir) => () => track.scrollBy({ left: dir * (cards[0]?.getBoundingClientRect().width || 300), behavior: "smooth" });
+  let raf = 0;
+  const paint = () => {
+    raf = 0;
+    const box = track.getBoundingClientRect(), mid = box.left + box.width / 2;
+    let nearest = 0, best = Infinity;
+    cards.forEach((c, i) => {
+      const r = c.getBoundingClientRect(), off = (r.left + r.width / 2 - mid) / (box.width / 2); // -1 … 1 across the track
+      const d = Math.min(1.4, Math.abs(off));
+      c.style.setProperty("--sc-scale", (1 - d * 0.1).toFixed(3));
+      c.style.setProperty("--sc-tilt", `${(-off * 9).toFixed(2)}deg`);
+      c.style.setProperty("--sc-fade", (1 - Math.max(0, d - 0.55) * 0.6).toFixed(3));
+      if (Math.abs(off) < best) { best = Math.abs(off); nearest = i; }
+    });
+    count.textContent = `${pad(nearest + 1)} / ${pad(cards.length)}`;
+    const max = track.scrollWidth - track.clientWidth;
+    bar.style.width = `${max > 0 ? Math.max(8, (track.scrollLeft / max) * 100) : 100}%`;
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+  track.addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  // the mouse wheel over the row moves it sideways, until it reaches an end (then the page scrolls on)
+  track.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const max = track.scrollWidth - track.clientWidth;
+    if ((e.deltaY > 0 && track.scrollLeft >= max - 1) || (e.deltaY < 0 && track.scrollLeft <= 0)) return;
+    e.preventDefault(); track.scrollLeft += e.deltaY;
+  }, { passive: false });
+  // drag to scroll (mouse); buttons inside the cards still click
+  let drag = null;
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
+    drag = { x: e.clientX, left: track.scrollLeft, moved: false }; track.classList.add("dragging");
+  });
+  addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true;
+    track.scrollLeft = drag.left - dx;
+  });
+  addEventListener("pointerup", () => { if (drag) { drag = null; track.classList.remove("dragging"); } });
+  track.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); step(1)(); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1)(); }
+  });
+  requestAnimationFrame(paint);
+  return el("div", { class: "sc" },
+    el("div", { class: "car-bar" }, el("span", { class: "tag" }, label), el("span", { class: "car-nav" },
+      count, el("button", { type: "button", class: "ghost round", onclick: step(-1), "aria-label": "Previous" }, "←"),
+      el("button", { type: "button", class: "ghost round", onclick: step(1), "aria-label": "Next" }, "→"))),
+    track, el("div", { class: "sc-progress", "aria-hidden": "true" }, bar));
+}
+
+// The new-product form: grouped steps with guidance, a photo upload, unit suggestions and a live preview card.
+function productForm(existing) {
+  const f = el("form", { class: "np", novalidate: true });
+  const field = (name, label, attrs = {}, hint) => {
+    const input = el(attrs.tag || "input", { name, ...attrs, tag: undefined });
+    return el("label", { class: "np-field" }, el("span", { class: "np-label" }, label), input, hint ? el("small", { class: "hint" }, hint) : null);
+  };
+  const UNITS = ["kg", "500 g", "box", "jar", "bottle", "piece", "bunch", "pack", "litre", "per person"];
+  const unitChips = el("div", { class: "np-chips" }, UNITS.map((u) => el("button", { type: "button", class: "ghost np-chip", onclick: () => {
+    f.elements.unit.value = u; paint(); } }, u)));
+  const drop = el("div", { class: "np-drop empty", role: "button", tabindex: "0", "aria-label": "Upload a photo" },
+    el("span", {}, el("b", {}, "Add a photo"), el("small", {}, "JPG, PNG or WebP. A clear, bright picture of the product on its own sells best.")));
+  const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", class: "hidden" });
+  const image = el("input", { type: "hidden", name: "image_url" });
+  const pickPhoto = () => file.click();
+  drop.addEventListener("click", pickPhoto);
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickPhoto(); } });
+  file.addEventListener("change", safe(async () => {
+    if (!file.files[0]) return;
+    drop.classList.add("busy");
+    try { const up = await Liwa.upload("image", file.files[0]); image.value = up.url; flash("Photo uploaded"); }
+    finally { drop.classList.remove("busy"); }
+    paint();
+  }));
+  const counter = el("small", { class: "np-count" }, "0 / 2000");
+  const stock = el("input", { type: "checkbox", name: "is_available", checked: true });
+
+  // live preview
+  const pvImg = el("img", { src: pic(existing), alt: "" });
+  const pvName = el("h3", {}), pvDesc = el("p", { class: "pcard-desc" }), pvPrice = el("p", { class: "price" });
+  const pvState = el("span", { class: "pcard-state" });
+  const preview = el("article", { class: "pcard np-card" },
+    el("div", { class: "pcard-img" }, pvImg, el("span", { class: "pcard-no" }, pad(existing + 1)), pvState),
+    el("div", { class: "pcard-body" }, pvName, pvDesc, pvPrice));
+  const paint = () => {
+    const v = (k) => (f.elements[k].value || "").trim();
+    pvName.textContent = v("name_en") || v("name_ar") || "Your product's name";
+    pvDesc.textContent = v("description_en") || "A line or two about it appears here.";
+    const price = Number(v("price_aed"));
+    pvPrice.replaceChildren(price ? fmt(price.toFixed(2)) : "0.00", el("small", {}, " AED" + (v("unit") ? " / " + v("unit") : "")));
+    pvImg.src = image.value || pic(existing);
+    drop.classList.toggle("empty", !image.value);
+    drop.style.backgroundImage = image.value ? `url("${image.value}")` : "";
+    pvState.textContent = stock.checked ? "in stock" : "paused";
+    preview.classList.toggle("off", !stock.checked);
+    counter.textContent = `${v("description_en").length} / 2000`;
+    for (const c of unitChips.children) c.classList.toggle("on", c.textContent === v("unit"));
+  };
+
+  f.append(
+    el("div", { class: "np-steps" },
+      el("fieldset", { class: "np-step" }, el("legend", {}, el("b", {}, "01"), "What is it?"),
+        el("p", { class: "np-lede" }, "Give it the name visitors would ask for. Add the Arabic name too if you have one: visitors can read either."),
+        el("div", { class: "np-row" },
+          field("name_en", "Name in English", { maxlength: "200", placeholder: "e.g. Khalas dates, premium" }),
+          field("name_ar", "Name in Arabic", { maxlength: "200", dir: "rtl", placeholder: "مثال: تمر خلاص" })),
+        el("label", { class: "np-field" }, el("span", { class: "np-label" }, "Description", counter),
+          el("textarea", { name: "description_en", rows: "4", maxlength: "2000",
+            placeholder: "What it is, how and where it's made or grown, what it tastes like, and why it's special to Liwa." }),
+          el("small", { class: "hint" }, "Two or three sentences. Mention the season, the farm or the family recipe if there is one.")),
+        field("description_ar", "Description in Arabic (optional)", { tag: "textarea", rows: "3", maxlength: "2000", dir: "rtl" })),
+      el("fieldset", { class: "np-step" }, el("legend", {}, el("b", {}, "02"), "Price and unit"),
+        el("p", { class: "np-lede" }, "The price is for one unit, exactly as visitors will pay it."),
+        el("div", { class: "np-row" },
+          el("label", { class: "np-field np-price" }, el("span", { class: "np-label" }, "Price"),
+            el("span", { class: "np-money" }, el("input", { name: "price_aed", type: "number", min: "0", step: "0.01", inputmode: "decimal", placeholder: "0.00", required: true }), el("i", {}, "AED"))),
+          field("unit", "Sold by", { maxlength: "50", placeholder: "kg, box, jar…" }, "Pick one below or type your own.")),
+        unitChips),
+      el("fieldset", { class: "np-step" }, el("legend", {}, el("b", {}, "03"), "Photo"),
+        el("p", { class: "np-lede" }, "A photo helps visitors recognise it at your stall and order it again later. Without one, a picture of the region is shown."),
+        drop, file, image),
+      el("fieldset", { class: "np-step" }, el("legend", {}, el("b", {}, "04"), "Availability"),
+        el("label", { class: "np-switch" }, stock, el("span", { class: "np-knob", "aria-hidden": "true" }),
+          el("span", {}, el("b", {}, "In stock now"), el("small", {}, "Visitors can order it straight away. Untick to add it paused and restock it later."))),
+        el("div", { class: "np-submit" },
+          el("button", { type: "submit" }, "Add product"),
+          el("small", { class: "muted" }, "You can change the price, pause it or reorder it at any time.")))),
+    el("aside", { class: "np-preview" }, el("p", { class: "tag" }, "(how visitors will see it)"), preview,
+      el("ul", { class: "np-tips" },
+        el("li", {}, "Short names read best on phones."),
+        el("li", {}, "Say what's in a box or jar (weight or count)."),
+        el("li", {}, "Seasonal? Say when it's available in the description."))));
+
+  f.addEventListener("input", paint);
+  f.addEventListener("change", paint);
+  f.addEventListener("submit", safe(async (e) => {
+    e.preventDefault();
+    const v = (k) => (f.elements[k].value || "").trim() || null;
+    if (!v("name_en") && !v("name_ar")) { flash("Give the product a name (English or Arabic).", true); f.elements.name_en.focus(); return; }
+    if (v("price_aed") === null || Number(v("price_aed")) < 0) { flash("Add a price in AED.", true); f.elements.price_aed.focus(); return; }
+    await Liwa.post(`${B}/products`, { name_en: v("name_en"), name_ar: v("name_ar"), description_en: v("description_en"),
+      description_ar: v("description_ar"), price_aed: v("price_aed"), unit: v("unit"), image_url: v("image_url"), is_available: stock.checked });
+    flash("Product added"); go("products");
+  }));
+  paint();
+  return f;
+}
+
+// The home banner: one wavy panorama of six pictures, each a numbered stop that opens that part of the portal.
+function heroOf(p, counts = {}) {
+  const STOPS = [
+    ["profile", "Your story", "Profile and page", p.cover_url || "/img/ch-farms.jpg"],
+    ["products", "Inventory", counts.stock !== undefined ? `${counts.stock} in stock` : "Products", "/img/liwa-dates.jpg"],
+    ["orders", "Orders", counts.orders !== undefined ? `${counts.orders} waiting` : "From visitors", "/img/ch-crafts.jpg"],
+    ["gigs", "Gigs", counts.gigs !== undefined ? `${counts.gigs} open now` : "For young creators", "/img/ch-creators.jpg"],
+    ["events", "Events", counts.events !== undefined ? `${counts.events} coming up` : "Tours and workshops", "/img/ch-festival.jpg"],
+    ["internships", "Internships", "Train young people", "/img/ch-stories.jpg"],
+  ];
+  const band = el("div", { class: "wv-band" }, STOPS.map(([, , , src]) => el("div", { class: "wv-panel" }, el("img", { src, alt: "" }))));
+  const stops = STOPS.map(([key, title, sub], i) => {
+    const b = el("button", { type: "button", class: "ghost wv-stop " + (i % 2 ? "low" : "high") + " c" + i, onclick: () => (key === "profile" && document.querySelector(".who-chip") ? document.querySelector(".who-chip").click() : openPage(key)) },
+      el("b", {}, String(i + 1)), el("span", {}, title, el("small", {}, sub)));
+    b.style.left = `${((i + 0.5) / STOPS.length) * 100}%`;
+    return b;
+  });
+  return el("section", { class: "wv-hero" },
+    el("div", { class: "wv-intro" },
+      el("div", {}, el("p", { class: "tag" }, `(${words(p.category) || "business"} · ${words(p.area) || "al dhafra"})`),
+        el("h2", { class: "display" }, p.name_en || "Your business")),
+      el("div", { class: "wv-intro-r" },
+        el("p", { class: "hero-line" }, (p.story_en || "Rooted in Liwa. Told by young creators.").slice(0, 160)),
+        el("a", { class: "pill-link", href: `/b/${p.id}` }, "View public page", el("span", {}, "→")))),
+    el("div", { class: "wv-scroll" }, el("div", { class: "wv" }, band, stops)));
 }
 
 // ---- orders chart: one series (orders per day), bars with a hover tooltip and a table view ----
@@ -220,7 +388,9 @@ const views = {
     const tile = (n, label, key, accent) => el("button", { type: "button", class: "stat-tile" + (accent ? " accent" : ""),
       onclick: () => openPage(key) }, el("b", {}, pad(n)), el("span", {}, label), el("i", {}, "→"));
     const stall = await views.stall().catch(() => null);
-    return el("div", { class: "home" }, heroOf(p),
+    const counts = { stock: products.filter((r) => r.is_available).length, orders: pending, events: upcoming.length,
+                     gigs: gigs.filter((g) => g.status === "open").length };
+    return el("div", { class: "home" }, heroOf(p, counts),
       stall ? el("div", { class: "home-stall" }, stall) : null,
       el("div", { class: "stat-row" },
         tile(pending, "orders waiting", "orders", pending > 0),
@@ -337,10 +507,11 @@ const views = {
       [ids[i], ids[j]] = [ids[j], ids[i]]; await Liwa.post(`${B}/products/reorder`, { ids }); go("products");
     };
     const card = (r, i) => el("article", { class: "pcard" + (r.is_available ? "" : " off") },
-      el("div", { class: "pcard-img" }, el("img", { src: r.image_url || pic(i), alt: "", loading: "lazy" }),
+      el("div", { class: "pcard-img" }, el("img", { src: r.image_url || pic(i), alt: "", loading: "lazy", draggable: "false" }),
         el("span", { class: "pcard-no" }, pad(i + 1)), el("span", { class: "pcard-state" }, r.is_available ? "in stock" : "paused")),
       el("div", { class: "pcard-body" },
         el("h3", {}, r.name_en || r.name_ar),
+        r.description_en ? el("p", { class: "pcard-desc" }, r.description_en) : null,
         el("p", { class: "price" }, fmt(r.price_aed), el("small", {}, " AED" + (r.unit ? " / " + r.unit : ""))),
         el("div", { class: "pcard-actions" },
           button("←", move(i, -1), "ghost round"), button("→", move(i, 1), "ghost round"),
@@ -348,28 +519,14 @@ const views = {
             await Liwa.patch(`${B}/products/${r.id}`, { is_available: !r.is_available }); go("products"); }, "ghost"),
           button("Price", async () => { await Liwa.patch(`${B}/products/${r.id}`, { price_aed: Number(ask("New price", r.price_aed)) }); go("products"); }, "ghost"),
           button("Delete", async () => { await Liwa.del(`${B}/products/${r.id}`); go("products"); }, "ghost danger"))));
-    // A row that drifts on its own forever: the cards are laid out twice (or more, for short lists) and the track
-    // slides by exactly one copy, so the loop has no seam. Hovering pauses it so the buttons can be used.
-    const loop = (make, n, cls, secs) => {
-      const reps = Math.max(1, Math.ceil(8 / Math.max(n, 1)));
-      const half = () => Array.from({ length: reps }, () => Array.from({ length: n }, (_, i) => make(i))).flat();
-      const track = el("div", { class: "loop-track" }, half(), half());
-      track.style.animationDuration = `${secs * reps * n}s`;
-      return el("div", { class: "loop " + cls }, track);
-    };
-    const tile = (i) => el("figure", { class: "ptile" }, el("img", { src: rows[i].image_url || pic(i + 3), alt: "", loading: "lazy" }),
-      el("figcaption", {}, rows[i].name_en || rows[i].name_ar));
-    const total = rows.reduce((t, r) => t + (r.is_available ? 1 : 0), 0);
+    const inStock = rows.filter((r) => r.is_available).length;
     return el("div", {}, el("h2", {}, "Products"),
       rows.length ? el("div", { class: "pstats" },
-        el("span", {}, el("b", {}, pad(rows.length)), "products"), el("span", {}, el("b", {}, pad(total)), "in stock"),
-        el("span", {}, el("b", {}, pad(rows.length - total)), "paused"), el("span", { class: "tag" }, "(hover a card to stop the reel)")) : null,
-      rows.length ? loop((i) => card(rows[i], i), rows.length, "cards", 7) : el("p", { class: "muted" }, "No products yet. Add your first one below."),
-      rows.length ? loop(tile, rows.length, "tiles reverse", 5) : null,
+        el("span", {}, el("b", {}, pad(rows.length)), "products"), el("span", {}, el("b", {}, pad(inStock)), "in stock"),
+        el("span", {}, el("b", {}, pad(rows.length - inStock)), "paused"), el("span", { class: "tag" }, "(scroll sideways, drag or use the arrows)")) : null,
+      rows.length ? scrollCarousel(rows.map(card), "(your products)") : el("p", { class: "muted" }, "No products yet. Add your first one below."),
       el("h2", {}, "New product"),
-      form([["name_en", "Name"], ["price_aed", "Price AED", "number"], ["unit", "Unit"],
-            ["description_en", "Description", "textarea"], ["image_url", "Image URL (/uploads/...)"]],
-        "Create", async (d) => { await Liwa.post(`${B}/products`, d); go("products"); }));
+      productForm(rows.length));
   },
 
   async orders() {
