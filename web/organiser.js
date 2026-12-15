@@ -374,6 +374,9 @@ const views = {
                          ["status", "Status", "select", ["", "pending", "active", "suspended", "rejected"]], ["q", "Search"]],
       "Filter", async (d) => render(await views.users("&" + new URLSearchParams(d).toString())));
     const count = (k, v) => page.items.filter((u) => u[k] === v).length;
+    const figures = statRow([{ value: page.total, label: "People on the platform", accent: true },
+      { value: count("role", "student"), label: "Students", tone: "green" }, { value: count("role", "business"), label: "Businesses", tone: "purple" },
+      { value: count("status", "pending"), label: "Waiting for approval", tone: "sky" }]);
     const charts = el("div", { class: "users-charts" },
       box("(who is on the platform)", "By role", donut([
         { label: "Students", value: count("role", "student"), color: C.green },
@@ -382,7 +385,7 @@ const views = {
       box("(account status)", "By status", hbars([
         { label: "Active", value: count("status", "active"), color: C.green }, { label: "Pending", value: count("status", "pending"), color: C.ochre },
         { label: "Suspended", value: count("status", "suspended"), color: C.red }, { label: "Rejected", value: count("status", "rejected"), color: C.plum }])));
-    return el("div", {}, charts, el("h2", { class: "bare" }, `Users (${page.total})`), filter,
+    return el("div", {}, figures, charts, el("h2", { class: "bare" }, `Users (${page.total})`), filter,
       table(page.items, ["display_name", "email", "role", "status", "open_reports", "flagged", "status_note"], (r) => [
         r.status === "suspended"
           ? button("Reactivate", async () => { await Liwa.patch(`${O}/users/${r.id}`, { status: "active", reason: ask("Reason") }); go("users"); })
@@ -425,8 +428,8 @@ const views = {
         el("h2", { class: "dz-title" }, "Student payments"))),
       statRow([{ value: aed(page.totals_aed.owed), label: "Still owed (AED)", accent: true }, { value: aed(page.totals_aed.paid), label: "Paid (AED)" },
                { value: aed(page.totals_aed.void), label: "Voided (AED)" }, { value: page.items.length, label: "Payments listed" }]),
-      el("div", { class: "dz-sheet" }, el("h3", {}, "Filter"), filter),
-      el("div", { class: "dz-sheet" }, el("h3", {}, "Every payment"), t,
+      el("div", { class: "dz-sheet green" }, el("h3", {}, "Filter"), filter),
+      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Every payment"), t,
         el("p", { class: "muted" }, "Tick the owed payments you have settled, then mark them paid."),
         form([["funding_source", "Funding source", "select", ["committee", "business", "other"]], ["note", "Note"]], "Mark selected as paid",
           async (d) => {

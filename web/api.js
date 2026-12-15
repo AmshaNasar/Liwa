@@ -127,11 +127,11 @@ function cell(col, v) {
   return el("span", { class: "t-chip " + tone }, col === "flagged" ? (k === "true" ? "Flagged" : "No") : k.replace(/_/g, " "));
 }
 
-// A row of figures in the dashboard's style: [{ value, label, accent, href | onclick }]
+// A row of figures in the dashboard's style: [{ value, label, accent, tone: "green" | "purple" | "sky", href | onclick }]
 function statRow(items) {
   return el("div", { class: "stat-row dz-stats" }, items.filter(Boolean).map((s) => {
     const tag = s.href ? "a" : s.onclick ? "button" : "div";
-    return el(tag, { class: "stat-tile" + (s.accent ? " accent" : ""), href: s.href, type: tag === "button" ? "button" : undefined, onclick: s.onclick },
+    return el(tag, { class: "stat-tile" + (s.accent ? " accent" : "") + (s.tone ? " t-" + s.tone : ""), href: s.href, type: tag === "button" ? "button" : undefined, onclick: s.onclick },
       el("span", {}, s.label), el("b", {}, String(s.value)), s.sub ? el("small", {}, s.sub) : null, s.href || s.onclick ? el("i", {}, "↗") : null);
   }));
 }

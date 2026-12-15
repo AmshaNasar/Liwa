@@ -831,7 +831,7 @@ let CURRENT = "home", turn = 0;
 function paintChrome() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-  paintTopbar(); paintFooter(); Chat.paint();
+  paintTopbar(); Chat.paint();
   const items = navItems().map(([key, name, group]) => el("button", { type: "button", class: "nav-item", "data-keys": group.join(" "),
     onclick: () => (location.hash === "#" + key ? go(key) : (location.hash = key)) }, navIcon(key === "gigs" ? "explore" : key), el("span", {}, name)));
   const out = el("button", { type: "button", class: "nav-item logout", onclick: () => Liwa.logout() }, navIcon("logout"), el("span", {}, t("Log out", "تسجيل الخروج")));

@@ -5,8 +5,8 @@ const ask = (msg, def) => { const v = prompt(msg, def || ""); if (v === null) th
 let ME = null;
 
 const SECTIONS = [
-  ["home", "Home"], ["profile", "Profile"], ["shop", "Inventory"], ["gigs", "Gigs"],
-  ["people", "Collaborations"], ["internships", "Internships"], ["events", "Events"], ["money", "Overview"],
+  ["home", "Home"], ["money", "Overview"], ["profile", "Profile"], ["shop", "Inventory"], ["gigs", "Gigs"],
+  ["people", "Collaborations"], ["internships", "Internships"], ["events", "Events"],
   ["notifications", "Notifications"],
 ];
 // Menu items that hold two pages, shown as tabs at the top of the page.
@@ -103,6 +103,123 @@ function scrollCarousel(cards, label) {
 }
 
 // The new-product form: grouped steps with guidance, a photo upload, unit suggestions and a live preview card.
+// A stepped form in the product form's style: numbered boxes, chips for short choices, switches for yes/no and a live
+// preview card beside it. Each field: { name, label, type, options, placeholder, hint, attrs, wide, multi, suggest }.
+//   type: text | textarea | number | money | date | datetime-local | choice (chips) | select | tags (comma list with
+//   suggestion chips) | switch | custom (field.build(form) returns the element and field.value(form) the value)
+function stepForm({ steps, submit, note, preview, tips, onSubmit, cls = "" }) {
+  const f = el("form", { class: "np sf " + cls, novalidate: true });
+  const all = steps.flatMap((s) => s.fields);
+  const label = (fd, extra) => el("span", { class: "np-label" }, fd.label, extra || null);
+  const control = (fd) => {
+    const a = { name: fd.name, placeholder: fd.placeholder, required: fd.required, ...(fd.attrs || {}) };
+    switch (fd.type) {
+      case "textarea": {
+        const max = Number(a.maxlength || 2000), counter = el("small", { class: "np-count" }, `0 / ${max}`);
+        const ta = el("textarea", { rows: "4", maxlength: String(max), ...a });
+        ta.addEventListener("input", () => { counter.textContent = `${ta.value.length} / ${max}`; });
+        return el("label", { class: "np-field" + (fd.wide ? " wide" : "") }, label(fd, counter), ta, fd.hint ? el("small", { class: "hint" }, fd.hint) : null);
+      }
+      case "money":
+        return el("label", { class: "np-field np-price" }, label(fd),
+          el("span", { class: "np-money" }, el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", placeholder: "0", ...a }), el("i", {}, fd.unit || "AED")),
+          fd.hint ? el("small", { class: "hint" }, fd.hint) : null);
+      case "choice": {
+        const hidden = el("input", { type: "hidden", name: fd.name, value: fd.value ?? "" });
+        const chips = el("div", { class: "np-chips" }, fd.options.map((o) => {
+          const [v, text] = Array.isArray(o) ? o : [o, words(o)];
+          return el("button", { type: "button", class: "ghost np-chip", "data-v": v, onclick: () => {
+            hidden.value = hidden.value === v && !fd.required ? "" : v; paint(); } }, text);
+        }));
+        return el("div", { class: "np-field" + (fd.wide ? " wide" : "") }, label(fd), chips, hidden, fd.hint ? el("small", { class: "hint" }, fd.hint) : null);
+      }
+      case "tags": {
+        const input = el("input", { type: fd.strict ? "hidden" : "text", ...a });
+        const chips = el("div", { class: "np-chips" }, (fd.suggest || []).map((o) => el("button", { type: "button", class: "ghost np-chip", "data-tag": o, onclick: () => {
+          const now = input.value.split(",").map((x) => x.trim()).filter(Boolean);
+          input.value = (now.includes(o) ? now.filter((x) => x !== o) : [...now, o]).join(", "); paint(); } }, words(o))));
+        return el(fd.strict ? "div" : "label", { class: "np-field" + (fd.wide ? " wide" : "") }, label(fd), input, chips, el("small", { class: "hint" }, fd.hint || (fd.strict ? "Pick any that apply." : "Pick from the list or type your own, separated by commas.")));
+      }
+      case "switch":
+        return el("label", { class: "np-switch" }, el("input", { type: "checkbox", name: fd.name, checked: !!fd.value }), el("span", { class: "np-knob", "aria-hidden": "true" }),
+          el("span", {}, el("b", {}, fd.label), fd.hint ? el("small", {}, fd.hint) : null));
+      case "select":
+        return el("label", { class: "np-field" }, label(fd), el("select", { name: fd.name }, fd.options.map((o) => el("option", { value: o }, words(o) || "—"))));
+      case "custom":
+        return fd.build(f, () => paint());
+      default:
+        return el("label", { class: "np-field" + (fd.wide ? " wide" : "") }, label(fd),
+          el("input", { type: fd.type || "text", step: fd.type === "number" ? "any" : undefined, ...a }), fd.hint ? el("small", { class: "hint" }, fd.hint) : null);
+    }
+  };
+  const read = () => {
+    const out = {};
+    for (const fd of all) {
+      if (fd.type === "custom") { const v = fd.value(f); if (v !== undefined) out[fd.name] = v; continue; }
+      const input = f.elements[fd.name];
+      if (fd.type === "switch") { out[fd.name] = input.checked; continue; }
+      const v = (input.value || "").trim();
+      if (v === "") continue;
+      if (fd.type === "number" || fd.type === "money") out[fd.name] = Number(v);
+      else if (fd.type === "tags") out[fd.name] = v.split(",").map((x) => x.trim()).filter(Boolean);
+      else if (fd.type === "datetime-local") out[fd.name] = new Date(v).toISOString();
+      else out[fd.name] = v;
+    }
+    return out;
+  };
+  const pv = el("div", { class: "sf-preview" });
+  let ready = false; // custom fields can ask for a repaint while the form is still being built
+  function paint() {
+    if (!ready) return;
+    for (const fd of all) {
+      if (fd.type === "choice") for (const c of f.elements[fd.name].closest(".np-field").querySelectorAll("[data-v]"))
+        c.classList.toggle("on", c.dataset.v === f.elements[fd.name].value);
+      if (fd.type === "tags") { const now = f.elements[fd.name].value.split(",").map((x) => x.trim());
+        for (const c of f.elements[fd.name].closest(".np-field").querySelectorAll("[data-tag]")) c.classList.toggle("on", now.includes(c.dataset.tag)); }
+    }
+    if (preview) pv.replaceChildren(preview(read()));
+  }
+  f.append(
+    el("div", { class: "np-steps" }, steps.map((st, i) => {
+      const rows = [], buf = [];
+      const flush = () => { if (buf.length) rows.push(buf.length > 1 ? el("div", { class: "np-row" }, buf.splice(0)) : buf.pop()); };
+      for (const fd of st.fields) { const c = control(fd); if (fd.half) { buf.push(c); if (buf.length === 2) flush(); } else { flush(); rows.push(c); } }
+      flush();
+      return el("fieldset", { class: "np-step" }, el("legend", {}, el("b", {}, pad(i + 1)), st.title),
+        st.lede ? el("p", { class: "np-lede" }, st.lede) : null, ...rows,
+        i === steps.length - 1 ? el("div", { class: "np-submit" }, el("button", { type: "submit" }, submit), note ? el("small", { class: "muted" }, note) : null) : null);
+    })),
+    preview ? el("aside", { class: "np-preview" }, el("p", { class: "tag" }, "(how it will look)"), pv,
+      tips ? el("ul", { class: "np-tips" }, tips.map((x) => el("li", {}, x))) : null) : null);
+  f.addEventListener("input", paint);
+  f.addEventListener("change", paint);
+  f.addEventListener("submit", safe(async (e) => {
+    e.preventDefault();
+    const out = read();
+    const missing = all.find((fd) => fd.required && (out[fd.name] === undefined || out[fd.name] === ""));
+    if (missing) { flash(`Fill in "${missing.label}".`, true); f.elements[missing.name]?.focus?.(); return; }
+    await onSubmit(out);
+  }));
+  ready = true;
+  paint();
+  return f;
+}
+
+// The card shown beside a step form: a picture, a tag line, a title, a line of text and a few facts.
+function previewCard({ img, tag, title, text, facts = [] }) {
+  const im = el("div", { class: "sf-img" }); im.style.backgroundImage = `url("${img}")`;
+  return el("article", { class: "sf-card" }, im, el("div", { class: "sf-body" },
+    tag ? el("p", { class: "tag" }, tag) : null, el("h3", {}, title), text ? el("p", { class: "sf-text" }, text) : null,
+    facts.length ? el("dl", { class: "sf-facts" }, facts.map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))) : null));
+}
+
+const AREAS = ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"];
+// rough centre of each area, used when an event has no map pin
+const AREA_CENTRE = { liwa: [23.13, 53.77], madinat_zayed: [23.68, 53.70], ghayathi: [23.84, 52.81], ruwais: [24.11, 52.73],
+                      mirfa: [24.10, 53.44], sila: [24.05, 51.76], delma: [24.50, 52.31], other: [23.13, 53.77] };
+const when = (v) => v ? new Date(v).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Not set";
+const day = (v) => v ? new Date(v + "T00:00:00").toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "Not set";
+
 function productForm(existing) {
   const f = el("form", { class: "np", novalidate: true });
   const field = (name, label, attrs = {}, hint) => {
@@ -555,56 +672,100 @@ const views = {
 
   async gigs() {
     const gigs = await Liwa.get(`${B}/gigs`);
-    const out = el("div", {}, el("h2", {}, "Gigs"));
-    const panel = el("div");
-    const actions = (g) => [
-      g.status === "draft" ? button("Open", async () => { await Liwa.post(`${B}/gigs/${g.id}/open`); go("gigs"); }) : null,
-      ["draft", "open", "filled"].includes(g.status) ? button("Cancel", async () => { await Liwa.post(`${B}/gigs/${g.id}/cancel`); go("gigs"); }, "ghost danger") : null,
-      g.status === "open" ? button("Invite student", async () => {
-        await Liwa.post(`${B}/gigs/${g.id}/invite`, { student_id: ask("Student id (see Students tab)") }); flash("Invited"); }, "ghost") : null,
-      button("Applicants", async () => {
-        const apps = await Liwa.get(`${B}/gigs/${g.id}/applications`);
-        const rows = apps.map((a) => ({ ...a, student_name: a.student.full_name, is_minor: a.student.is_minor, skills: a.student.skills }));
-        show(panel, el("h3", {}, `Applicants: ${g.title_en || g.title_ar}`),
-          el("div", { class: "row-actions" }, apps.map((a) => studentLink(a.student.id || a.student_id, a.student.full_name))),
-          table(rows, ["student_name", "is_minor", "skills", "initiated_by", "message", "status"], (a) =>
-            a.status === "pending" && a.initiated_by === "student" ? [
-              button("Accept", async () => { await Liwa.patch(`${B}/applications/${a.id}`, { status: "accepted" }); flash("Accepted: collaboration started"); go("gigs"); }),
-              button("Reject", async () => { await Liwa.patch(`${B}/applications/${a.id}`, { status: "rejected" }); go("gigs"); }, "danger")] : []));
-      }, "ghost"),
-    ];
-    if (!gigs.length) out.append(el("p", { class: "muted" }, "No gigs yet. Create a draft below."));
-    else {
-      const float = el("img", { class: "echo-pic", alt: "", src: pic(0) });
-      const detail = el("div", { class: "echo-detail" });
-      const lines = gigs.map((g, i) => {
-        const line = el("button", { type: "button", class: "echo-line" }, g.title_en || g.title_ar, el("small", {}, `(${words(g.status)})`));
-        const pick = () => {
-          lines.forEach((l) => l.classList.toggle("on", l === line));
-          float.src = pic(i + 2);
-          detail.replaceChildren(
-            el("div", { class: "facts" },
-              el("span", {}, el("i", {}, "fee"), `${fmt(g.fee_aed)} AED`), el("span", {}, el("i", {}, "commission"), `${fmt(g.commission_percent)}%`),
-              el("span", {}, el("i", {}, "deadline"), fmt(g.deadline) || "—"), el("span", {}, el("i", {}, "skills"), fmt(g.skills_needed) || "—"),
-              el("span", {}, el("i", {}, "story session"), g.requires_story_session ? "Yes" : "No")),
-            el("div", { class: "row-actions" }, actions(g)));
+    // every gig's applicants, shown on its card (no extra click)
+    const apps = await Promise.all(gigs.map((g) => Liwa.get(`${B}/gigs/${g.id}/applications`).catch(() => [])));
+    const DELIV = { reel: "reel", post: "post", story: "story", video: "video", photo_set: "photo set", article: "article", other: "other" };
+    const delivText = (ds) => (ds || []).map((d) => `${d.count} ${DELIV[d.type] || words(d.type)}${d.count > 1 ? "s" : ""} on ${words(d.platform)}`).join(" · ");
+    const applicant = (g, a) => el("li", { class: "gg-app" },
+      el("span", { class: "gg-av" }, (a.student.full_name || "?").charAt(0)),
+      el("span", { class: "gg-who" }, studentLink(a.student.id || a.student_id, a.student.full_name),
+        el("small", {}, [a.initiated_by === "business" ? "you invited them" : "applied", a.student.is_minor ? "under 18" : null].filter(Boolean).join(" · ")),
+        (a.student.skills || []).length ? el("span", { class: "chips" }, a.student.skills.slice(0, 3).map((x) => el("span", {}, words(x)))) : null,
+        a.message ? el("q", {}, a.message) : null),
+      el("span", { class: "gg-act" }, el("span", { class: "t-chip " + ({ accepted: "good", pending: "wait" }[a.status] || "bad") }, words(a.status)),
+        a.status === "pending" && a.initiated_by === "student" ? [
+          button("Accept", async () => { await Liwa.patch(`${B}/applications/${a.id}`, { status: "accepted" }); flash("Accepted: collaboration started"); go("gigs"); }),
+          button("Reject", async () => { await Liwa.patch(`${B}/applications/${a.id}`, { status: "rejected" }); go("gigs"); }, "ghost danger")] : null));
+    const card = (g, i) => {
+      const list = apps[i] || [];
+      const im = el("div", { class: "gg-img" }, el("span", { class: "t-chip " + ({ open: "good", completed: "good", draft: "wait", filled: "wait" }[g.status] || "bad") }, words(g.status)));
+      im.style.backgroundImage = `url("${pic(i + 2)}")`;
+      return el("article", { class: "gg" }, im,
+        el("div", { class: "gg-body" },
+          el("p", { class: "tag" }, `(gig ${pad(i + 1)})`),
+          el("h3", {}, g.title_en || g.title_ar),
+          g.brief_en ? el("p", { class: "gg-brief" }, g.brief_en) : null,
+          el("dl", { class: "gg-facts" },
+            el("div", {}, el("dt", {}, "Fee"), el("dd", {}, `${fmt(g.fee_aed)} AED`)),
+            el("div", {}, el("dt", {}, "Commission"), el("dd", {}, `${fmt(g.commission_percent)}%`)),
+            el("div", {}, el("dt", {}, "Deadline"), el("dd", {}, g.deadline ? when(g.deadline) : "Open")),
+            el("div", {}, el("dt", {}, "Story session"), el("dd", {}, g.requires_story_session ? "Yes" : "No"))),
+          el("p", { class: "gg-deliv" }, el("b", {}, "To deliver: "), delivText(g.deliverables) || "—"),
+          (g.skills_needed || []).length ? el("span", { class: "chips" }, g.skills_needed.map((x) => el("span", {}, words(x)))) : null,
+          el("div", { class: "row-actions" },
+            g.status === "draft" ? button("Open it to students", async () => { await Liwa.post(`${B}/gigs/${g.id}/open`); go("gigs"); }) : null,
+            g.status === "open" ? button("Invite a student", async () => {
+              await Liwa.post(`${B}/gigs/${g.id}/invite`, { student_id: ask("Student id (see the Students tab)") }); flash("Invited"); go("gigs"); }, "ghost") : null,
+            ["draft", "open", "filled"].includes(g.status) ? button("Cancel gig", async () => { await Liwa.post(`${B}/gigs/${g.id}/cancel`); go("gigs"); }, "ghost danger") : null)),
+        el("div", { class: "gg-apps" },
+          el("h4", {}, "Applicants ", el("span", { class: "dz-count" }, String(list.length))),
+          list.length ? el("ul", {}, list.map((a) => applicant(g, a)))
+            : el("p", { class: "muted" }, g.status === "draft" ? "Open the gig to let students apply." : "No one has applied yet.")));
+    };
+    const open = gigs.filter((g) => g.status === "open").length;
+    const waiting = apps.flat().filter((a) => a.status === "pending" && a.initiated_by === "student").length;
+    const deliverables = {
+      name: "deliverables", label: "Deliverables", type: "custom",
+      build: (f, repaint) => {
+        const rows = el("div", { class: "dl-rows" });
+        const add = (d = { count: 1, type: "reel", platform: "instagram" }) => {
+          const r = el("div", { class: "dl-row" },
+            el("input", { type: "number", min: "1", max: "20", value: d.count, class: "dl-count", "aria-label": "How many" }),
+            el("select", { class: "dl-type", "aria-label": "What" }, Object.entries(DELIV).map(([v, t]) => el("option", { value: v, selected: v === d.type }, t))),
+            el("span", { class: "dl-on" }, "on"),
+            el("select", { class: "dl-platform", "aria-label": "Platform" }, ["instagram", "tiktok", "snapchat", "youtube", "x"].map((v) => el("option", { value: v, selected: v === d.platform }, v === "x" ? "X" : v.charAt(0).toUpperCase() + v.slice(1)))),
+            el("button", { type: "button", class: "ghost round", "aria-label": "Remove", onclick: () => { if (rows.children.length > 1) { r.remove(); repaint(); } } }, "×"));
+          rows.append(r); repaint();
         };
-        line.addEventListener("mouseenter", () => { float.src = pic(i + 2); });
-        line.addEventListener("click", pick);
-        line._pick = pick;
-        return line;
-      });
-      out.append(el("div", { class: "echo" }, el("p", { class: "tag" }, "(rebels at work)"), el("div", { class: "echo-lines" }, lines), float), detail);
-      lines[0]._pick();
-    }
-    out.append(panel, el("h2", {}, "New gig"),
-      form([["title_en", "Title"], ["brief_en", "Brief", "textarea"],
-            ["deliverables", 'Deliverables JSON e.g. [{"type":"reel","count":2,"platform":"instagram"}]', "json"],
-            ["skills_needed", "Skills (comma separated)", "list"], ["fee_aed", "Fee AED", "number"],
-            ["commission_percent", "Commission %", "number"], ["deadline", "Deadline", "datetime-local"],
-            ["requires_story_session", "Requires story session", "checkbox"]],
-        "Create draft", async (d) => { await Liwa.post(`${B}/gigs`, d); go("gigs"); }));
-    return out;
+        add();
+        return el("div", { class: "np-field" }, el("span", { class: "np-label" }, "What the creator will post"), rows,
+          el("button", { type: "button", class: "ghost dl-add", onclick: () => add({ count: 1, type: "post", platform: "instagram" }) }, "+ Add another"),
+          el("small", { class: "hint" }, "For example: 2 reels on Instagram and 1 video on TikTok."));
+      },
+      value: (f) => [...f.querySelectorAll(".dl-row")].map((r) => ({ count: Number(r.querySelector(".dl-count").value) || 1,
+        type: r.querySelector(".dl-type").value, platform: r.querySelector(".dl-platform").value })),
+    };
+    return el("div", {}, el("h2", {}, "Gigs"),
+      statRow([{ value: pad(gigs.length), label: "Gigs", accent: true }, { value: pad(open), label: "Open to students", tone: "green" },
+               { value: pad(waiting), label: "Applicants to answer", tone: "purple" }]),
+      gigs.length ? el("div", { class: "gg-list" }, gigs.map(card)) : el("p", { class: "muted" }, "No gigs yet. Create your first one below."),
+      el("h2", {}, "New gig"),
+      stepForm({
+        submit: "Create draft", note: "It stays a draft until you open it to students.",
+        steps: [
+          { title: "What do you need?", lede: "Young creators read this first. Say what you want made and why it matters to your business.", fields: [
+            { name: "title_en", label: "Title", placeholder: "e.g. Harvest-day reel for our date farm", required: true, attrs: { maxlength: "200" } },
+            { name: "brief_en", label: "Brief", type: "textarea", required: true, attrs: { maxlength: "5000" },
+              placeholder: "What to film or write, the story to tell, what to show, and anything to avoid.",
+              hint: "Mention the place, the people and the heritage behind it." }] },
+          { title: "What to deliver", lede: "List each piece and where it will be posted.", fields: [
+            deliverables,
+            { name: "skills_needed", label: "Skills needed", type: "tags", strict: true, suggest: ["video", "photography", "editing", "design", "copywriting_en", "copywriting_ar", "voiceover"] }] },
+          { title: "Pay and timing", lede: "The fee is paid for the finished work. Commission is the share of sales made with the creator's code.", fields: [
+            { name: "fee_aed", label: "Fee", type: "money", half: true, hint: "Paid when you approve the work." },
+            { name: "commission_percent", label: "Commission", type: "money", unit: "%", half: true, hint: "Of sales through their creator code." },
+            { name: "deadline", label: "Deadline", type: "datetime-local", hint: "Leave empty if there's no fixed date." }] },
+          { title: "Story session", fields: [
+            { name: "requires_story_session", label: "Meet the creator first", type: "switch", value: true,
+              hint: "A short session where you tell the creator the story behind your business. Under 18, it happens in public with a supervisor." }] },
+        ],
+        preview: (v) => previewCard({ img: pic(gigs.length + 2), tag: "(new gig · draft)", title: v.title_en || "Your gig's title",
+          text: v.brief_en || "The brief appears here.",
+          facts: [["Fee", `${fmt(v.fee_aed || 0)} AED`], ["Commission", `${fmt(v.commission_percent || 0)}%`], ["Deadline", v.deadline ? when(v.deadline) : "Open"],
+                  ["Deliver", delivText(v.deliverables) || "—"]] }),
+        tips: ["A clear brief gets better applications.", "Say what's special: the farm, the craft, the family.", "Fair fees attract the best creators."],
+        onSubmit: async (d) => { await Liwa.post(`${B}/gigs`, d); flash("Gig saved as a draft"); go("gigs"); },
+      }));
   },
 
   async students(query = "") {
@@ -621,11 +782,37 @@ const views = {
         (st.endorsements || []).length ? el("span", { class: "stu-endorse" }, "★ Endorsed by ", st.endorsements.map((e) => e.ambassador_first_name).join(", ")) : null,
         el("span", { class: "stu-go" }, "View profile →"));
     })) : el("p", { class: "muted" }, "No students match.");
-    return el("div", {}, el("h2", {}, "Find young creators"),
-      form([["skills", "Skills (comma)"], ["platforms", "Platforms (comma)"],
-            ["area", "Area", "select", ["", "liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"]],
-            ["education_level", "Level", "select", ["", "school", "university"]], ["min_rating", "Min rating", "number"]],
-        "Search", async (d) => render(await views.students("&" + new URLSearchParams(d).toString()))),
+    // filters: chip groups that apply straight away, kept when the page redraws
+    const q = new URLSearchParams(query.replace(/^&/, ""));
+    const state = { skills: (q.get("skills") || "").split(",").filter(Boolean), platforms: (q.get("platforms") || "").split(",").filter(Boolean),
+                    area: q.get("area") || "", education_level: q.get("education_level") || "", min_rating: q.get("min_rating") || "" };
+    const apply = safe(async () => {
+      const p = new URLSearchParams();
+      if (state.skills.length) p.set("skills", state.skills.join(","));
+      if (state.platforms.length) p.set("platforms", state.platforms.join(","));
+      for (const k of ["area", "education_level", "min_rating"]) if (state[k]) p.set(k, state[k]);
+      render(await views.students(p.toString() ? "&" + p.toString() : ""));
+    });
+    const group = (title, key, options, multi) => el("div", { class: "fb-group" }, el("span", { class: "fb-title" }, title),
+      el("div", { class: "fb-chips" }, options.map(([v, text]) => {
+        const on = multi ? state[key].includes(v) : state[key] === v;
+        return el("button", { type: "button", class: "ghost fb-chip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => {
+          if (multi) state[key] = on ? state[key].filter((x) => x !== v) : [...state[key], v];
+          else state[key] = on ? "" : v;
+          apply(); } }, text);
+      })));
+    const opts = (list) => list.map((v) => [v, words(v).replace(/\b(en|ar)$/, (m) => m.toUpperCase())]);
+    const active = state.skills.length + state.platforms.length + ["area", "education_level", "min_rating"].filter((k) => state[k]).length;
+    const filters = el("div", { class: "fb" },
+      group("Skills", "skills", opts(["video", "photography", "editing", "design", "copywriting_en", "copywriting_ar", "voiceover"]), true),
+      group("Posts on", "platforms", [["instagram", "Instagram"], ["tiktok", "TikTok"], ["snapchat", "Snapchat"], ["youtube", "YouTube"], ["x", "X"]], true),
+      group("Lives in", "area", opts(["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma"]), false),
+      el("div", { class: "fb-pair" },
+        group("Studying at", "education_level", [["school", "School"], ["university", "University"]], false),
+        group("Rating", "min_rating", [["3", "3★ and up"], ["4", "4★ and up"], ["4.5", "4.5★ and up"]], false)),
+      el("div", { class: "fb-foot" }, el("span", {}, `${page.total} creator${page.total === 1 ? "" : "s"} match`),
+        active ? el("button", { type: "button", class: "ghost fb-clear", onclick: () => { for (const k in state) state[k] = Array.isArray(state[k]) ? [] : ""; apply(); } }, `Clear ${active} filter${active > 1 ? "s" : ""}`) : null));
+    return el("div", {}, el("h2", {}, "Find young creators"), filters,
       el("p", { class: "tag" }, `(${page.total} creators · click one to open their profile)`), grid);
   },
 
@@ -776,16 +963,49 @@ const views = {
         el("div", { class: "ev2-left" }, el("div", { class: "cal-main cal-sm" }, title, grid), agenda),
         el("div", { class: "ev2-right" }, detail, panel)),
       el("h2", {}, "New event (draft)"),
-      form([["title_en", "Title"], ["description_en", "Description", "textarea"],
-            ["type", "Type", "select", ["tour", "heritage_site", "farm_visit", "harvest", "workshop", "seasonal_event", "other"]],
-            ["interests", "Interests (comma)", "list"],
-            ["area", "Area", "select", ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"]],
-            ["location_text", "Location"], ["lat", "Latitude", "number"], ["lng", "Longitude", "number"],
-            ["starts_at", "Starts", "datetime-local"], ["ends_at", "Ends", "datetime-local"], ["duration_minutes", "Duration (min)", "number"],
-            ["capacity", "Capacity", "number"], ["base_price_aed", "Price AED", "number"], ["family_friendly", "Family friendly", "checkbox"],
-            ["min_age", "Min age", "number"], ["accessibility_notes_en", "Accessibility"], ["volunteer_slots", "Volunteer slots", "number"],
-            ["gives_stamp", "Gives a stamp", "checkbox"]],
-        "Create draft", async (d) => { await Liwa.post(`${B}/events`, d); go("events"); }));
+      stepForm({
+        submit: "Create draft", note: "The organisers check every event before it goes on the festival calendar.",
+        steps: [
+          { title: "What is it?", lede: "Name it the way visitors would search for it, and say what they'll do.", fields: [
+            { name: "title_en", label: "Title", placeholder: "e.g. Breakfast and a date-farm walk", required: true, attrs: { maxlength: "200" } },
+            { name: "type", label: "Kind of event", type: "choice", required: true, value: "farm_visit",
+              options: ["tour", "heritage_site", "farm_visit", "harvest", "workshop", "seasonal_event", "other"] },
+            { name: "description_en", label: "Description", type: "textarea", required: true, attrs: { maxlength: "4000" },
+              placeholder: "What happens, who leads it, what visitors taste, make or see.", hint: "Two or three sentences are enough." },
+            { name: "interests", label: "Good for people who like", type: "tags", strict: true, suggest: ["heritage", "desert_nature", "farms_food", "crafts", "adventure", "family"] }] },
+          { title: "When and where", lede: "Visitors plan their festival day around this.", fields: [
+            { name: "starts_at", label: "Starts", type: "datetime-local", half: true, required: true },
+            { name: "ends_at", label: "Ends", type: "datetime-local", half: true, required: true },
+            { name: "duration_minutes", label: "Length (minutes)", type: "number", attrs: { min: "15", step: "15" }, placeholder: "Worked out from the times",
+              hint: "Leave empty to use the time between start and end." },
+            { name: "area", label: "Area", type: "choice", required: true, value: "liwa", options: AREAS },
+            { name: "location_text", label: "Meeting point", required: true, placeholder: "e.g. Main gate of the farm, Hameem road", attrs: { maxlength: "500" } },
+            { name: "lat", label: "Latitude (optional)", type: "number", half: true, placeholder: "23.13", hint: "Empty: the centre of the area is used." },
+            { name: "lng", label: "Longitude (optional)", type: "number", half: true, placeholder: "53.8" }] },
+          { title: "Who can come", lede: "Places, price and anything visitors should know before booking.", fields: [
+            { name: "capacity", label: "Places", type: "number", half: true, required: true, attrs: { min: "1" }, placeholder: "20" },
+            { name: "base_price_aed", label: "Price per person", type: "money", half: true, hint: "Use 0 for a free event." },
+            { name: "min_age", label: "Minimum age (optional)", type: "number", attrs: { min: "0" } },
+            { name: "family_friendly", label: "Family friendly", type: "switch", value: true, hint: "Children are welcome with their families." },
+            { name: "accessibility_notes_en", label: "Accessibility", placeholder: "e.g. Sandy ground, shaded seating, no wheelchair access to the grove" }] },
+          { title: "Volunteers and stamps", fields: [
+            { name: "volunteer_slots", label: "Student volunteers needed", type: "number", attrs: { min: "0" }, placeholder: "0",
+              hint: "Young people from the region can help host, guide or document it." },
+            { name: "gives_stamp", label: "Gives a passport stamp", type: "switch", value: true, hint: "Visitors collect a festival stamp for coming." }] },
+        ],
+        preview: (v) => previewCard({ img: EVENT_PIC[v.type] || pic(3), tag: `(${words(v.type || "event")} · ${words(v.area || "al dhafra")})`,
+          title: v.title_en || "Your event's title", text: v.description_en || "The description appears here.",
+          facts: [["When", v.starts_at ? when(v.starts_at) : "Not set"], ["Places", v.capacity ?? "—"],
+                  ["Price", v.base_price_aed ? `${fmt(v.base_price_aed)} AED` : "Free"], ["Stamp", v.gives_stamp ? "Yes" : "No"]] }),
+        tips: ["Give a meeting point visitors can find.", "Say what to wear or bring in the description.", "Events with a stamp draw more visitors."],
+        onSubmit: async (d) => {
+          if (new Date(d.ends_at) <= new Date(d.starts_at)) { flash("The end must be after the start.", true); return; }
+          d.duration_minutes ??= Math.round((new Date(d.ends_at) - new Date(d.starts_at)) / 60000);
+          const [lat, lng] = AREA_CENTRE[d.area] || AREA_CENTRE.liwa;
+          d.lat ??= lat; d.lng ??= lng;
+          await Liwa.post(`${B}/events`, d); flash("Event saved as a draft"); go("events");
+        },
+      }));
     showDetail(chosen);
     return out;
   },
@@ -852,36 +1072,75 @@ const views = {
       list.length ? el("div", { class: "intern-grid" }, cards) : el("p", { class: "muted" }, "No internships yet. Create your first one below."),
       panel,
       el("h2", {}, "New internship (draft)"),
-      form([["title_en", "Title"], ["description_en", "What the intern will do", "textarea"],
-            ["track", "Track", "select", ["documenting", "marketing", "guiding", "hosting", "operations"]],
-            ["area", "Area", "select", ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"]],
-            ["starts_on", "Starts", "date"], ["ends_on", "Ends", "date"], ["hours_per_week", "Hours per week", "number"],
-            ["seats", "Places", "number"], ["stipend_aed", "Stipend per intern (AED)", "number"], ["min_age", "Minimum age (optional)", "number"],
-            ["supervisor_name", "Supervisor's name"], ["funding_requested", "Who should fund the stipend?", "select", ["committee", "business", "other"]]],
-        "Create draft", async (d) => { await Liwa.post(`${B}/internships`, d); flash("Draft created. Submit it for approval."); go("internships"); }));
+      stepForm({
+        submit: "Create draft", note: "Submit it for approval when it's ready. The organisers decide who funds the stipend.",
+        steps: [
+          { title: "The role", lede: "What will the intern learn and do with you?", fields: [
+            { name: "title_en", label: "Title", placeholder: "e.g. Farm-stay hosting trainee", required: true, attrs: { maxlength: "200" } },
+            { name: "track", label: "Track", type: "choice", required: true, value: "hosting", options: ["documenting", "marketing", "guiding", "hosting", "operations"] },
+            { name: "description_en", label: "What the intern will do", type: "textarea", attrs: { maxlength: "4000" },
+              placeholder: "A normal day, the skills they'll pick up, and who they'll work with." }] },
+          { title: "When and where", fields: [
+            { name: "starts_on", label: "Starts", type: "date", half: true, required: true },
+            { name: "ends_on", label: "Ends", type: "date", half: true, required: true },
+            { name: "hours_per_week", label: "Hours a week", type: "number", required: true, attrs: { min: "1", max: "40" }, placeholder: "12" },
+            { name: "area", label: "Area", type: "choice", required: true, value: "liwa", options: AREAS }] },
+          { title: "Places and stipend", fields: [
+            { name: "seats", label: "Places", type: "number", half: true, attrs: { min: "1", max: "50" }, placeholder: "1" },
+            { name: "stipend_aed", label: "Stipend per intern", type: "money", half: true },
+            { name: "min_age", label: "Minimum age (optional)", type: "number", attrs: { min: "13", max: "30" } }] },
+          { title: "Supervision and funding", fields: [
+            { name: "supervisor_name", label: "Supervisor's name", required: true, placeholder: "Who looks after the intern day to day" },
+            { name: "funding_requested", label: "Who should fund the stipend?", type: "choice", value: "committee", required: true,
+              options: [["committee", "Festival committee"], ["business", "Our business"], ["other", "Other"]] }] },
+        ],
+        preview: (v) => previewCard({ img: TRACK_PIC[v.track] || pic(1), tag: `(${words(v.track || "internship")} · ${words(v.area || "al dhafra")})`,
+          title: v.title_en || "Your internship's title", text: v.description_en || "What the intern will do appears here.",
+          facts: [["Dates", v.starts_on ? `${day(v.starts_on)} – ${day(v.ends_on)}` : "Not set"], ["Hours", v.hours_per_week ? `${v.hours_per_week} a week` : "—"],
+                  ["Places", v.seats ?? 1], ["Stipend", `${fmt(v.stipend_aed || 0)} AED`]] }),
+        tips: ["Be specific about what they'll learn.", "Name a real supervisor.", "Short, regular hours suit students."],
+        onSubmit: async (d) => { await Liwa.post(`${B}/internships`, d); flash("Draft created. Submit it for approval."); go("internships"); },
+      }));
   },
 
   async results(query = "") {
     const [stats, codes] = await Promise.all([Liwa.get(`${B}/stats${query}`), Liwa.get(`${B}/codes`)]);
-    return el("div", {}, el("h2", {}, "Results"),
-      form([["from", "From", "date"], ["to", "To", "date"]], "Apply", async (d) => render(await views.results("?" + new URLSearchParams(d).toString()))),
+    const q = new URLSearchParams(query.replace(/^\?/, ""));
+    const sum = (rows, k) => (rows || []).reduce((t, r) => t + Number(r[k] || 0), 0);
+    const filter = form([["from", "From", "date"], ["to", "To", "date"]], "Apply", async (d) => render(await views.results("?" + new URLSearchParams(d).toString())));
+    if (q.get("from")) filter.elements.from.value = q.get("from");
+    if (q.get("to")) filter.elements.to.value = q.get("to");
+    const range = q.get("from") || q.get("to") ? `${q.get("from") || "the start"} to ${q.get("to") || "today"}` : "All of this edition";
+    return el("div", { class: "dz dz-pay" },
+      el("div", { class: "dz-top" }, el("div", {}, el("p", { class: "dz-kicker" }, range), el("h2", { class: "dz-title" }, "Results"))),
       statRow([{ value: stats.followers_total, label: "Followers", accent: true }, { value: stats.followers_gained, label: "Gained in these dates" },
-               { value: (stats.by_creator_code || []).length, label: "Creator codes selling" }, { value: (stats.events || []).length, label: "Events" }]),
-      el("h3", {}, "Stamps per day"), table(stats.stamps_per_day), el("h3", {}, "Orders per day"), table(stats.orders_per_day),
-      el("h3", {}, "By creator code"), table(stats.by_creator_code), el("h3", {}, "Events"), table(stats.events),
-      el("h3", {}, "Creator codes"), table(codes, ["code", "student_name", "commission_percent", "visits", "confirmed_orders", "revenue_aed", "commission_aed"]));
+               { value: sum(stats.stamps_per_day, "stamps"), label: "Stamps given" },
+               { value: sum(stats.orders_per_day, "orders"), label: "Orders" }]),
+      el("div", { class: "dz-sheet green" }, el("h3", {}, "Dates"), filter),
+      el("div", { class: "dz-split" },
+        el("div", { class: "dz-sheet" }, el("h3", {}, "Stamps per day"), table(stats.stamps_per_day)),
+        el("div", { class: "dz-sheet" }, el("h3", {}, "Orders per day"), table(stats.orders_per_day))),
+      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Sales by creator code"), table(stats.by_creator_code)),
+      el("div", { class: "dz-sheet" }, el("h3", {}, "Your events"), table(stats.events)),
+      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Creator codes"),
+        table(codes, ["code", "student_name", "commission_percent", "visits", "confirmed_orders", "revenue_aed", "commission_aed"])));
   },
 
   async earnings() {
     const page = await Liwa.get(`${B}/earnings?page_size=100`);
     const selected = new Set();
-    return el("div", {}, el("h2", {}, "Payments to creators (record only)"),
+    return el("div", { class: "dz dz-pay" },
+      el("div", { class: "dz-top" }, el("div", {}, el("p", { class: "dz-kicker" }, "Gig fees, commission and stipends you owe young creators"),
+        el("h2", { class: "dz-title" }, "Payments to creators"))),
       statRow([{ value: fmt(page.totals_aed.owed), label: "Still owed (AED)", accent: true }, { value: fmt(page.totals_aed.paid), label: "Paid (AED)" },
                { value: page.items.length, label: "Payments listed" }]),
-      table(page.items, ["student_name", "type", "amount_aed", "status", "funding_source", "paid_at"], (r) =>
-        r.status === "owed" ? [el("input", { type: "checkbox", onchange: (e) => e.target.checked ? selected.add(r.id) : selected.delete(r.id) })] : []),
-      form([["note", "Note"]], "Mark selected as paid by us", async (d) => {
-        await Liwa.post(`${B}/earnings/mark-paid`, { ids: [...selected], funding_source: "business", ...d }); go("earnings"); }));
+      el("div", { class: "dz-sheet purple" }, el("h3", {}, "Every payment"),
+        table(page.items, ["student_name", "type", "amount_aed", "status", "funding_source", "paid_at"], (r) =>
+          r.status === "owed" ? [el("input", { type: "checkbox", "aria-label": "Select", onchange: (e) => e.target.checked ? selected.add(r.id) : selected.delete(r.id) })] : [])),
+      el("div", { class: "dz-sheet green" }, el("h3", {}, "Mark as paid"),
+        el("p", { class: "muted" }, "Tick the owed payments you have settled above, add a note if you like, then mark them paid. This is a record only: no money moves here."),
+        form([["note", "Note"]], "Mark selected as paid by us", async (d) => {
+          await Liwa.post(`${B}/earnings/mark-paid`, { ids: [...selected], funding_source: "business", ...d }); go("earnings"); })));
   },
 
   messages: () => threadsView(),

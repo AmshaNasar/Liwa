@@ -1,5 +1,5 @@
 // Things that sit around every section of the young creators portal:
-// the top-right updates bell and profile menu, the chat window, and the safety footer.
+// the top-right updates bell and profile menu, the chat window, and the report and photo-credit dialogs.
 "use strict";
 
 // ------------------------------------------------------------------ popovers (bell + profile menu)
@@ -65,6 +65,9 @@ function paintTopbar() {
   byId("me-menu").replaceChildren(
     div("y-menu-who", el("strong", {}, user(PROFILE.full_name)), el("small", { dir: "ltr" }, ME.email)),
     el("button", { type: "button", class: "y-plain", onclick: () => follow("profile") }, navIcon("profile"), t("My profile", "ملفي")),
+    // the page has no footer, so reporting and the photo credits live here
+    ME.status === "active" ? el("button", { type: "button", class: "y-plain", onclick: safe(reportDialog) }, navIcon("reports"), t("Report a problem", "الإبلاغ عن مشكلة")) : null,
+    el("button", { type: "button", class: "y-plain", onclick: creditsDialog }, navIcon("portfolio"), t("Photo credits", "مصادر الصور")),
     el("button", { type: "button", class: "y-plain", onclick: () => Liwa.logout() }, navIcon("logout"), t("Log out", "تسجيل الخروج")));
 }
 
@@ -161,7 +164,7 @@ const Chat = {
   },
 };
 
-// ------------------------------------------------------------------ safety information, at the bottom of every section
+// ------------------------------------------------------------------ photo credits and reporting (from the account menu)
 // Photos from Wikimedia Commons; their licences ask for credit. [title, photographer, licence, page]
 const CREDITS = [
   ["Liwa International Festival", "DMPenAd", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Liwa_International_Festival.jpg"],
@@ -197,19 +200,13 @@ async function reportDialog() {
     });
 }
 
-function paintFooter() {
-  const rules = [
-    [t("Verified people", "أشخاص موثّقون"), t("Organisers approve every business, tour guide and student.", "يوافق المنظمون على كل مشروع ومرشد وطالب.")],
-    [t("Guardian's permission", "موافقة ولي الأمر"), t("Under 18, a parent or guardian approves first and is kept informed.", "لمن هم دون 18، يوافق ولي الأمر أولاً ويبقى على اطلاع.")],
-    [t("Messages stay here", "الرسائل داخل راوي"), t("Keep chats here. Under 18, phone numbers, emails and handles are hidden.", "أبقِ المحادثات هنا. لمن هم دون 18، تُخفى الأرقام والبريد والحسابات.")],
-    [t("Safe meetings", "لقاءات آمنة"), t("Under 18, meet only in public or at an approved event, with a supervisor.", "لمن هم دون 18، اللقاء في مكان عام أو فعالية معتمدة وبحضور مشرف.")],
-    [t("Payments on record", "دفعات مسجلة"), t("Every fee and commission is recorded. Say no to cash arrangements.", "كل أجر وعمولة مسجلة. ارفض الترتيبات النقدية.")],
-    [t("Speak up", "أبلغ"), t("Report anything that feels wrong. Organisers can suspend accounts.", "أبلغ عن أي شيء مريب. يمكن للمنظمين إيقاف الحسابات.")],
-  ];
-  byId("safety").replaceChildren(div("y-foot-in",
-    div("y-foot-top", el("h2", {}, t("Staying safe", "سلامتك على راوي")),
-      ME.status === "active" ? button(t("Report a problem", "الإبلاغ عن مشكلة"), reportDialog, "secondary") : null),
-    el("dl", { class: "y-rules" }, rules.map(([a, b]) => div("", el("dt", {}, a), el("dd", {}, b)))),
-    el("details", { class: "y-credits" }, el("summary", {}, t("Photo credits", "مصادر الصور")),
-      el("ul", {}, CREDITS.map(([title, who, lic, page]) => el("li", { dir: "ltr" }, ext(page, title), ` · ${who} · ${lic} · resized or cropped`))))));
+// The page has no footer: the photo credits open from the account menu.
+function creditsDialog() {
+  document.querySelector(".y-credits-dlg")?.remove();
+  const d = el("dialog", { class: "y-dialog y-credits-dlg" },
+    el("h2", {}, t("Photo credits", "مصادر الصور")),
+    el("ul", { class: "y-credit-list" }, CREDITS.map(([title, who, lic, page]) => el("li", { dir: "ltr" }, ext(page, title), ` · ${who} · ${lic} · resized or cropped`))),
+    el("button", { type: "button", class: "secondary", onclick: () => d.close() }, t("Close", "إغلاق")));
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d); d.showModal();
 }
